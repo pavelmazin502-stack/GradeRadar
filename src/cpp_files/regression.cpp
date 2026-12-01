@@ -1,4 +1,4 @@
-#include "./regression.hpp"
+#include "regression.hpp"
 #include <cmath>
 
 #include <stdexcept>
