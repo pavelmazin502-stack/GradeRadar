@@ -1,6 +1,7 @@
 #ifndef STRUCTURE_HPP
 #define STRUCTURE_HPP
 
+#include <vector>
 #include <array>
 #include <string>
 
@@ -16,6 +17,12 @@ struct Student{
 struct StudentInfo{
     std::string groupCode;
     Student student;
+};
+
+struct GroupRecord {
+    std::string groupCode;
+    int completedSemesters = 0;
+    std::vector<Student> students;
 };
 
 
