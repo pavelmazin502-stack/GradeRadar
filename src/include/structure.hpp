@@ -19,10 +19,32 @@ struct StudentInfo{
     Student student;
 };
 
-struct GroupRecord {
-    std::string groupCode;
-    int completedSemesters = 0;
-    std::vector<Student> students;
+class Group {
+private:
+    std::string code;              // Код учебной группы.
+    int completedSemesters;        // Число завершённых семестров.
+    std::vector<Student> students; // Студенты этой группы.
+
+public:
+    // groupCode и semesterCount — значения, введённые пользователем.
+    Group(const std::string& groupCode, int semesterCount) : code(groupCode), completedSemesters(semesterCount) {}
+
+    // student — один студент, полученный из readStudentData().
+    void addStudent(const Student& student) {
+        students.push_back(student);
+    }
+
+    const std::string& getCode() const {
+        return code;
+    }
+
+    int getCompletedSemesters() const {
+        return completedSemesters;
+    }
+
+    const std::vector<Student>& getStudents() const {
+        return students;
+    }
 };
 
 
