@@ -17,4 +17,7 @@ std::string readGroupCode();
 Student readStudentData();// ФИО и оценки.
 StudentInfo readStudentRecord();// Группа, ФИО и оценки.
 
+// Запрашивает код группы, число завершённых семестров и данные студентов.
+Group readGroupRecord();
+
 #endif
