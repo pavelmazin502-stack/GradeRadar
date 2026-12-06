@@ -3,11 +3,11 @@
 
 #include <stdexcept>
 
-RegressionModel::RegressionModel(const std::vector<double>& Weights,double Base) : weight(Weights), base(Base){
-    
-    if (weight.empty()){
-        throw std::invalid_argument("Для создания модели нужен хотя бы один вес ");
-    }   
+RegressionModel::RegressionModel(const std::vector<double>& Weights,double Base) : weight(Weights), base(Base) {
+
+    if (weight.empty()) {
+        throw std::invalid_argument("Для создания модели нужен хотя бы один вес.");
+    }
 }
 
 // Общий прогноз (принимает на вход все оценки и уже известный вес)
@@ -34,7 +34,7 @@ double RegressionModel::gradeReturn(const std::vector<int>& inputGrades) const{
 }
 
 // Обучение модели
-RegressionModel StudyModel(const std::vector<InfoSample>& GradesAll, const std::vector<double>& gradeWeights){
+RegressionModel RegressionModel::StudyModel(const std::vector<InfoSample>& GradesAll, const std::vector<double>& gradeWeights){
     
     if (GradesAll.size() < 2){
         throw std::invalid_argument("Для обучения модели нужны хотя бы две записи оценок");
@@ -169,4 +169,26 @@ double predictCircuitryGrade(const LinearModel& model, int electricalGrade){
     }
 
     return model.base + model.weight * electricalGrade;
+}
+
+std::vector<int> getForecastGrades(const Student& student, ForecastSubject subject) {
+    switch (subject) {
+        case ForecastSubject::Circuitry:
+            // Электротехника за 3-й семестр.
+            return {student.Third[1]};
+
+        case ForecastSubject::Programming:
+            // Программирование за 2-й и 3-й семестры.
+            return {student.Second[1], student.Third[0]};
+
+        case ForecastSubject::MathLogic:
+            // Матанализ за 1-й и 2-й семестры, затем теория вероятностей.
+            return {student.First[0], student.Second[2], student.Second[0]};
+
+        case ForecastSubject::OsSecurity:
+            // ОИБ, затем электротехника за 3-й семестр.
+            return {student.Third[3], student.Third[1]};
+    }
+
+    throw std::invalid_argument("Неизвестный предмет для прогноза.");
 }

@@ -1,7 +1,8 @@
 // Файл, с описанием структур для прогноза на 4 семестр
-
 #ifndef REGRESSION_HPP
 #define REGRESSION_HPP
+
+#include <structure.hpp>
 
 #include <vector>
 #include <utility>
@@ -38,5 +39,15 @@ struct LinearModel{
 LinearModel studyModelCircuitry(const std::vector<std::pair<int, int>>& samples);
 
 double predictCircuitryGrade(const LinearModel& model, int electricalGrade);
+
+enum class ForecastSubject {
+    Circuitry = 0,   // Электротехника и схемотехника.
+    Programming = 1, // Технологии и методы программирования.
+    MathLogic = 2,   // Математическая логика и теория алгоритмов.
+    OsSecurity = 3  // Безопасность операционных систем.
+};
+
+// Возвращает входные оценки студента в порядке, принятом для этой модели.
+std::vector<int> getForecastGrades(const Student& student, ForecastSubject subject);
 
 #endif
