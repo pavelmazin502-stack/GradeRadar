@@ -160,3 +160,38 @@ double calculateStudent(const Student& student, int numberSemester){
 
     return stats.average();
 }
+
+StudentAverageExtremes findStudentAverageExtremes(const Group& group, int semester) {
+    if (semester < 0 || semester > 3) {
+        throw std::out_of_range("Номер семестра должен быть от 0 до 3.");
+    }
+
+    StudentAverageExtremes result;
+
+    for (const Student& student : group.getStudents()) {
+        const GradeStatistics stats = collectStatistics(student, semester);
+        if (!stats.hasGrades()) {
+            continue;
+        }
+
+        const double average = stats.average();
+
+        if (result.bestStudents.empty() || average > result.highestAverage) {
+            result.highestAverage = average;
+            result.bestStudents.clear();
+        }
+        if (average == result.highestAverage) {
+            result.bestStudents.push_back(student.fullname);
+        }
+
+        if (result.worstStudents.empty() || average < result.lowestAverage) {
+            result.lowestAverage = average;
+            result.worstStudents.clear();
+        }
+        if (average == result.lowestAverage) {
+            result.worstStudents.push_back(student.fullname);
+        }
+    }
+
+    return result;
+}

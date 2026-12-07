@@ -3,6 +3,7 @@
 
 #include "structure.hpp"
 #include <string>
+#include <vector>
 
 class GradeStatistics{
 private:
@@ -38,5 +39,15 @@ GradeStatistics collectAllGroupsStatistics(
 );
 
 double calculateStudent(const Student& student, int numberSemester);
+
+struct StudentAverageExtremes {
+    std::vector<std::string> bestStudents;
+    std::vector<std::string> worstStudents;
+    double highestAverage = 0.0;
+    double lowestAverage = 0.0;
+};
+
+// semester = 0 означает все семестры.
+StudentAverageExtremes findStudentAverageExtremes(const Group& group, int semester);
 
 #endif
