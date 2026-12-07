@@ -416,6 +416,17 @@ static void readTrainingHeader(std::istream& input) {
     }
 }
 
+static void writeTrainingRecord(std::ostream& output,ForecastSubject subject,const InfoSample& sample) {
+
+    output.put(static_cast<char>(subject));
+
+    for (int grade : sample.Grades) {
+        output.put(static_cast<char>(grade));
+    }
+
+    output.put(static_cast<char>(sample.actualGrade));
+}
+
 void appendTrainingSample(const std::string& filePath, ForecastSubject subject,const InfoSample& sample) {
 
     if (sample.Grades.size() != trainingInputCount(subject)) {
@@ -459,11 +470,7 @@ void appendTrainingSample(const std::string& filePath, ForecastSubject subject,c
             output.write(bytes, input.gcount()); // Последняя неполная часть.
         }
 
-        output.put(static_cast<char>(subject));
-        for (int grade : sample.Grades) {
-            output.put(static_cast<char>(grade));
-        }
-        output.put(static_cast<char>(sample.actualGrade));
+        writeTrainingRecord(output, subject, sample);
 
         return true; // Временный файл готов, его можно поставить на место старого.
     });
@@ -484,7 +491,37 @@ static int readTrainingGrade(std::istream& input) {
     return grade;
 }
 
+// Возвращает false, если файл закончился между записями.
+static bool readTrainingRecord(std::istream& input,ForecastSubject& subject,InfoSample& sample) {
+
+    const int code = input.get();
+
+    if (code == std::char_traits<char>::eof()) {
+        if (input.eof() && !input.bad()) {
+            return false;
+        }
+        throw std::runtime_error("Ошибка чтения файла обучения.");
+    }
+
+    if (code < static_cast<int>(ForecastSubject::Circuitry) ||
+        code > static_cast<int>(ForecastSubject::OsSecurity)) {
+        throw std::runtime_error("В файле найден неизвестный код предмета.");
+    }
+
+    subject = static_cast<ForecastSubject>(code);
+    const std::size_t inputCount = trainingInputCount(subject);
+
+    sample.Grades.clear();
+    for (std::size_t index = 0; index < inputCount; ++index) {
+        sample.Grades.push_back(readTrainingGrade(input));
+    }
+
+    sample.actualGrade = readTrainingGrade(input);
+    return true;
+}
+
 std::vector<InfoSample> readTrainingSamples(const std::string& filePath,ForecastSubject subject) {
+
     std::ifstream input(filePath, std::ios::binary);
     if (!input) {
         throw std::runtime_error("Не удалось открыть " + filePath + ".");
@@ -492,40 +529,53 @@ std::vector<InfoSample> readTrainingSamples(const std::string& filePath,Forecast
 
     readTrainingHeader(input);
 
-    std::vector<InfoSample> samples; // Записи только выбранного предмета.
+    std::vector<InfoSample> samples;
+    ForecastSubject recordSubject{};
+    InfoSample sample{};
 
-    while (true) {
-        const int code = input.get(); // Первый байт записи — номер предмета.
-
-        if (code == std::char_traits<char>::eof()) {
-            if (input.eof() && !input.bad()) {
-                break; // Файл закончился между записями.
-            }
-
-            throw std::runtime_error("Ошибка чтения файла обучения.");
-        }
-
-        if (code < static_cast<int>(ForecastSubject::Circuitry) ||
-            code > static_cast<int>(ForecastSubject::OsSecurity)) {
-            throw std::runtime_error("В файле найден неизвестный код предмета.");
-        }
-
-        const auto recordSubject = static_cast<ForecastSubject>(code);
-        const std::size_t inputCount = trainingInputCount(recordSubject);
-
-        InfoSample sample{}; // Одна запись из файла.
-
-        for (std::size_t index = 0; index < inputCount; ++index) {
-            sample.Grades.push_back(readTrainingGrade(input));
-        }
-        sample.actualGrade = readTrainingGrade(input);
-
+    while (readTrainingRecord(input, recordSubject, sample)) {
         if (recordSubject == subject) {
             samples.push_back(sample);
         }
     }
 
     return samples;
+}
+
+bool removeTrainingSample(const std::string& filePath,ForecastSubject subject,std::size_t sampleIndex,const InfoSample& expected) {
+    
+    return writeFileSafely(filePath, [&](std::ostream& output) {
+        std::ifstream input(filePath, std::ios::binary);
+        if (!input) {
+            throw std::runtime_error("Не удалось открыть " + filePath + ".");
+        }
+
+        readTrainingHeader(input);
+        output.write("TRNG", 4);
+        output.put(1);
+
+        ForecastSubject recordSubject{};
+        InfoSample sample{};
+        std::size_t index = 0;
+        bool removed = false;
+
+        while (readTrainingRecord(input, recordSubject, sample)) {
+            // Номер увеличивается только для выбранной дисциплины.
+            if (recordSubject == subject && index++ == sampleIndex) {
+                if (sample.Grades != expected.Grades ||
+                    sample.actualGrade != expected.actualGrade) {
+                    return false;
+                }
+
+                removed = true;
+                continue; // Пропускаем ровно одну запись.
+            }
+
+            writeTrainingRecord(output, recordSubject, sample);
+        }
+
+        return removed;
+    });
 }
 
 static bool rewriteGroupFile(const std::string& filePath, const std::string& groupCode,const Group* replacement) {

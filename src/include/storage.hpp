@@ -39,4 +39,12 @@ void appendTrainingSample(const std::string& filePath,ForecastSubject subject,co
 
 std::vector<InfoSample> readTrainingSamples(const std::string& filePath,ForecastSubject subject);
 
+// sampleIndex — индекс с нуля среди записей выбранной дисциплины.
+bool removeTrainingSample(
+    const std::string& filePath,
+    ForecastSubject subject,
+    std::size_t sampleIndex,
+    const InfoSample& expected
+);
+
 #endif
