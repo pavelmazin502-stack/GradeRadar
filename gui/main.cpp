@@ -8,13 +8,15 @@
 #include <QString>
 
 #include <exception>
+#include <string>
 
-// Возвращает true, только если введён правильный пароль.
+// Запрашивает пароль до открытия главного окна.
 static bool askForPassword() {
     const std::string accountPath = "data/account.bin";
 
     while (true) {
-        bool accepted = false; // Нажал ли пользователь «ОК».
+        bool accepted = false;
+
         const QString password = QInputDialog::getText(
             nullptr,
             QStringLiteral("Вход в GradeRadar"),
