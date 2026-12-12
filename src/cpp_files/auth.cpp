@@ -20,7 +20,6 @@ using State = std::array<Word, 8>;
 const int formatVersion = 1;
 const int iterations = 600000;
 
-// Начальное состояние и константы SHA-256 из FIPS 180-4.
 const State initial{
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
     0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
@@ -44,16 +43,15 @@ static Word rotateRight(Word value, unsigned amount) {
 static void compress(State& hash, const Byte* block) {
     std::array<Word, 64> words;
     for (std::size_t i = 0; i < 16; ++i) {
-        words[i] = (static_cast<Word>(block[i * 4]) << 24) |
-                   (static_cast<Word>(block[i * 4 + 1]) << 16) |
-                   (static_cast<Word>(block[i * 4 + 2]) << 8) |
-                   static_cast<Word>(block[i * 4 + 3]);
+        words[i] = (static_cast<Word>(block[i * 4]) << 24) | (static_cast<Word>(block[i * 4 + 1]) << 16) |(static_cast<Word>(block[i * 4 + 2]) << 8) | static_cast<Word>(block[i * 4 + 3]);
     }
     for (std::size_t i = 16; i < words.size(); ++i) {
+
         const Word x = words[i - 15];
         const Word y = words[i - 2];
         const Word sigma0 = rotateRight(x, 7) ^ rotateRight(x, 18) ^ (x >> 3);
         const Word sigma1 = rotateRight(y, 17) ^ rotateRight(y, 19) ^ (y >> 10);
+
         words[i] = words[i - 16] + sigma0 + words[i - 7] + sigma1;
     }
 
@@ -77,12 +75,14 @@ static void compress(State& hash, const Byte* block) {
     }
 
     const State state{a, b, c, d, e, f, g, h};
+
     for (std::size_t i = 0; i < hash.size(); ++i) {
         hash[i] += state[i];
     }
 }
 
 static Digest finishHash(State state, const Byte* data, std::size_t count, std::size_t priorBytes) {
+
     const std::uint64_t bits = (priorBytes + count) * 8ULL;
     while (count >= 64) {
         compress(state, data);
@@ -90,9 +90,14 @@ static Digest finishHash(State state, const Byte* data, std::size_t count, std::
         count -= 64;
     }
 
-    Block block{};
+    Block block{
+
+    };
+
     std::copy_n(data, count, block.begin());
+
     block[count] = 0x80;
+
     if (count >= 56) {
         compress(state, block.data());
         block.fill(0);
@@ -102,7 +107,10 @@ static Digest finishHash(State state, const Byte* data, std::size_t count, std::
     }
     compress(state, block.data());
 
-    Digest result{};
+    Digest result{
+
+    };
+
     for (std::size_t i = 0; i < state.size(); ++i) {
         for (std::size_t j = 0; j < 4; ++j) {
             result[i * 4 + j] = static_cast<Byte>(state[i] >> (24 - 8 * j));
@@ -112,16 +120,23 @@ static Digest finishHash(State state, const Byte* data, std::size_t count, std::
 }
 
 static Digest passwordHash(const std::string& password, const Salt& salt) {
-    Block key{};
+    Block key{
+
+    };
+
     if (password.size() > key.size()) {
-        const Digest shortened = finishHash(initial,
-            reinterpret_cast<const Byte*>(password.data()), password.size(), 0);
+        const Digest shortened = finishHash(initial, reinterpret_cast<const Byte*>(password.data()), password.size(), 0);
+
         std::copy(shortened.begin(), shortened.end(), key.begin());
     } else {
+
         std::copy(password.begin(), password.end(), key.begin());
     }
 
-    Block innerPad{}, outerPad{};
+    Block innerPad{}, outerPad{
+
+    };
+
     for (std::size_t i = 0; i < key.size(); ++i) {
         innerPad[i] = key[i] ^ 0x36;
         outerPad[i] = key[i] ^ 0x5c;
@@ -136,12 +151,14 @@ static Digest passwordHash(const std::string& password, const Salt& salt) {
         return finishHash(outer, digest.data(), digest.size(), 64);
     };
 
-    // Вывод 32 байта помещается в один блок PBKDF2, поэтому индекс блока равен 1.
+    // Вывод 32 байта помещается в один блок PBKDF2, поэтому индекс блока равен 1
     std::array<Byte, 20> first{};
     std::copy(salt.begin(), salt.end(), first.begin());
     first.back() = 1;
+
     Digest previous = hmac(first.data(), first.size());
     Digest result = previous;
+
     for (int i = 1; i < iterations; ++i) {
         previous = hmac(previous.data(), previous.size());
         for (std::size_t j = 0; j < result.size(); ++j) {
@@ -191,6 +208,7 @@ void prepareAccountFile(const std::string& filePath, const std::string& password
 
     // Создаём случайную соль. Пароль используется только для вычисления хеша.
     std::random_device random;
+
     if (random.entropy() <= 0.0) {
         throw std::runtime_error("Не удалось получить случайные числа для соли.");
     }
@@ -236,6 +254,7 @@ void prepareAccountFile(const std::string& filePath, const std::string& password
 }
 
 bool verifyPassword(const std::string& filePath, const std::string& password) {
+    
     Salt salt{};
     Digest savedHash{};
     std::ifstream input(filePath, std::ios::binary);

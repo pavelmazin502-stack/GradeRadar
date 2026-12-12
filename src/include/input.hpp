@@ -6,7 +6,7 @@
 
 #include "structure.hpp"
 
-double readGradeWeight(const std::string& namesubject); // название предмета и его вес заданный пользователем
+double readGradeWeight(const std::string& namesubject); 
 
 std::vector<double> readGradeWeights(const std::vector<std::string>& subject); 
 

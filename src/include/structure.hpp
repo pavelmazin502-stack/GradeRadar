@@ -21,15 +21,15 @@ struct StudentInfo{
 
 class Group {
 private:
-    std::string code;              // Код учебной группы.
-    int completedSemesters;        // Число завершённых семестров.
-    std::vector<Student> students; // Студенты этой группы.
+    std::string code;
+    int completedSemesters;        
+    std::vector<Student> students; 
 
 public:
-    // groupCode и semesterCount — значения, введённые пользователем.
+    
     Group(const std::string& groupCode, int semesterCount) : code(groupCode), completedSemesters(semesterCount) {}
 
-    // student — один студент, полученный из readStudentData().
+
     void addStudent(const Student& student) {
         students.push_back(student);
     }

@@ -10,48 +10,34 @@
 #include <exception>
 #include <string>
 
-// Запрашивает пароль до открытия главного окна.
 static bool askForPassword() {
     const std::string accountPath = "data/account.bin";
 
     while (true) {
         bool accepted = false;
 
-        const QString password = QInputDialog::getText(
-            nullptr,
-            QStringLiteral("Вход в GradeRadar"),
-            QStringLiteral("Введите пароль"),
-            QLineEdit::Password,
-            QString(),
-            &accepted
-        );
+        const QString password = QInputDialog::getText(nullptr,QStringLiteral("Вход в GradeRadar"),QStringLiteral("Введите пароль"),QLineEdit::Password,QString(),&accepted);
 
         if (!accepted) {
             return false;
         }
 
         try {
+
             if (verifyPassword(accountPath, password.toStdString())) {
                 return true;
             }
         } catch (const std::exception& error) {
-            QMessageBox::critical(
-                nullptr,
-                QStringLiteral("Вход недоступен"),
-                QString::fromUtf8(error.what())
-            );
+            QMessageBox::critical(nullptr,QStringLiteral("Вход недоступен"),QString::fromUtf8(error.what()));
             return false;
         }
 
-        QMessageBox::warning(
-            nullptr,
-            QStringLiteral("Вход в GradeRadar"),
-            QStringLiteral("Неверный пароль. Попробуйте ещё раз.")
-        );
+        QMessageBox::warning(nullptr,QStringLiteral("Вход в GradeRadar"),QStringLiteral("Неверный пароль. Попробуйте ещё раз."));
     }
 }
 
 int main(int argc, char* argv[]) {
+    
     QApplication app(argc, argv);
 
     if (!askForPassword()) {

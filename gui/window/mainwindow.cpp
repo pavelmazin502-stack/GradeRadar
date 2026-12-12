@@ -28,7 +28,7 @@
 
 MainWindow::MainWindow() {
     setWindowTitle(QStringLiteral("GradeRadar"));
-    resize(640, 420);
+
 
     resize(1000, 600);
 
@@ -143,17 +143,19 @@ MainWindow::MainWindow() {
             if (std::filesystem::exists(groupsFile)) {
                 for (const GroupSummary& summary : readGroupSummaries(groupsFile)) {
                     auto* item = new QListWidgetItem(QString::fromStdString(summary.code));
+
                     item->setSizeHint(QSize(0, 32));
                     groupList->addItem(item);
                 }
             }
 
             if (groupList->count() == 0) {
-                groupsOutput->setPlainText(QStringLiteral("Групп пока нет. Нажмите «Добавить группу»."));
+                groupsOutput->setPlainText(QStringLiteral("Групп пока нет. Нажмите «Добавить группу»"));
                 return;
             }
 
             groupList->sortItems(Qt::AscendingOrder);
+
         } catch (const std::exception& error) {
             groupsOutput->setPlainText(QString::fromUtf8(error.what()));
         }
@@ -168,6 +170,7 @@ MainWindow::MainWindow() {
         const QString code = selected->text();
 
         try {
+
             Group group("", 0);
             if (!findGroup("data/groups.bin", code.toStdString(), group)) {
                 groupsOutput->setPlainText(
@@ -176,7 +179,7 @@ MainWindow::MainWindow() {
                 return;
             }
 
-            // У списка индексы 0–2, а номера семестров — 1–3.
+            // У списка индексы 0–2, а номера семестров — 1–3
             const int semester = semesterBox->currentIndex() + 1;
 
             fillSemesterTable(*gradesTable, group, semester);
@@ -293,6 +296,7 @@ MainWindow::MainWindow() {
 
         showStudentAnalysis(*this, *groupsOutput, selected->text());
     });     
+    
     QObject::connect(allGroupsAnalysisButton, &QPushButton::clicked, this,[this, groupsOutput] { showAllGroupsAnalysis(*this, *groupsOutput);});
 
     QObject::connect(trainingButton, &QPushButton::clicked, this, [this] {addTrainingSampleFromDialog(*this);});

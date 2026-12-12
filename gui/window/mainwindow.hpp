@@ -5,7 +5,7 @@
 
 class MainWindow : public QWidget {
 public:
-    MainWindow(); // Создаёт окно GradeRadar и подключает кнопки.
+    MainWindow(); // Создаёт окно GradeRadar и подключает кнопки
 };
 
 #endif

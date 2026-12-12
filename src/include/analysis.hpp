@@ -7,8 +7,8 @@
 
 class GradeStatistics{
 private:
-    int sum = 0; // Сумма выставленных оценок
-    int graded = 0; // Кол-во выставленных оценок
+    int sum = 0; 
+    int graded = 0; 
     int passed = 0; // Кол-во 3-5
     int good = 0; // Кол-во 4-5
 
@@ -16,21 +16,18 @@ public:
     void addGrade(int grade);
     double average() const; // Средний балл
 
-    bool hasGrades() const; // Проверка есть ли хоть одна оценка
-    double examRate() const; // Процент сданных экзаменов
-    double GradeGoodRate() const; // Процент 4,5
+    bool hasGrades() const; 
+    double examRate() const; 
+    double GradeGoodRate() const; 
 
-    // other — статистика, которую прибавляем к текущей.
     void merge(const GradeStatistics& other);
     int failedExams() const;
 };
 
-GradeStatistics collectStatistics(const Student& student, int numberSemester); // номер семестра 0 - для всех семестров статистика
+GradeStatistics collectStatistics(const Student& student, int numberSemester);
 
 int countDebts(const Student& student);
 
-// group — группа, для которой считаем статистику.
-// numberSemester — 0 для всех семестров или номер от 1 до 3.
 GradeStatistics collectGroupStatistics(const Group& group, int numberSemester);
 
 GradeStatistics collectAllGroupsStatistics(

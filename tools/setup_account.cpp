@@ -16,11 +16,11 @@ static void onInterrupt(int) {
     interrupted = 1;
 }
 
-// На время ввода скрываем символы и восстанавливаем настройки при выходе.
 class HiddenInput {
 public:
     HiddenInput() {
         if (tcgetattr(STDIN_FILENO, &originalTerminal) == -1) {
+
             throw std::runtime_error("Запустите утилиту в терминале.");
         }
 
@@ -56,6 +56,7 @@ static std::string readPassword(const char* prompt) {
     std::cout << prompt << std::flush;
 
     std::string password;
+
     const bool read = !interrupted && static_cast<bool>(std::getline(std::cin, password));
     std::cout << '\n';
 
@@ -66,6 +67,7 @@ static std::string readPassword(const char* prompt) {
 }
 
 int main() {
+
     try {
         const std::string accountPath = "data/account.bin";
         std::string password;
@@ -87,6 +89,7 @@ int main() {
         prepareAccountFile(accountPath, password);
         std::cout << "Файл " << accountPath << " создан.\n";
         return 0;
+        
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

@@ -15,11 +15,11 @@ void GradeStatistics::addGrade(int grade) {
     ++graded;
 
     if (grade >= 3) {
-        ++passed; // Экзамен сдан
+        ++passed; 
     }
 
     if (grade >= 4) {
-        ++good; // Получена четвёрка или пятёрка
+        ++good;
     }
 }
 
@@ -33,7 +33,7 @@ void GradeStatistics::merge(const GradeStatistics& other) {
 
 double GradeStatistics::average() const {
     if (graded == 0) {
-        return 0.0; // В выбранном семестре пока нет оценок.
+        return 0.0;
     }
 
     return static_cast<double>(sum) / graded;
@@ -62,7 +62,6 @@ double GradeStatistics::GradeGoodRate() const {
         return 0.0;
     }
 
-    // good — количество четвёрок и пятёрок.
     return 100.0 * good / graded;
 }
 
@@ -103,7 +102,8 @@ GradeStatistics collectStatistics(const Student& student, int numberSemester){
 }
 
 int countDebts(const Student& student) {
-    // 0 означает, что собираем статистику по всем трём семестрам.
+
+    // 0 - статистика по все семестрам
     const GradeStatistics stats = collectStatistics(student, 0);
 
     return stats.failedExams();
@@ -115,12 +115,13 @@ GradeStatistics collectGroupStatistics(const Group& group, int numberSemester) {
         throw std::out_of_range("Номер семестра должен быть от 0 до 3.");
     }
 
-    GradeStatistics total{}; // Общие счётчики по группе.
+    GradeStatistics total{
+
+    };
 
     for (const Student& student : group.getStudents()) {
-        // studentStats — статистика одного студента за выбранный период.
-        const GradeStatistics studentStats =
-            collectStatistics(student, numberSemester);
+
+        const GradeStatistics studentStats = collectStatistics(student, numberSemester);
 
         total.merge(studentStats);
     }
@@ -135,6 +136,7 @@ GradeStatistics collectAllGroupsStatistics(const std::string& filePath,int numbe
     }
 
     std::ifstream input(filePath, std::ios::binary);
+
     if (!input) {
         throw std::runtime_error("Не удалось открыть файл " + filePath + ".");
     }
@@ -142,11 +144,11 @@ GradeStatistics collectAllGroupsStatistics(const std::string& filePath,int numbe
     readFileHeader(input);
 
     GradeStatistics total{}; // Общий итог по всем группам.
-    Group group("", 0);        // Очередная группа из файла.
+    Group group("", 0);
 
     while (readNextGroup(input, group)) {
-        const GradeStatistics groupStats =
-            collectGroupStatistics(group, numberSemester);
+
+        const GradeStatistics groupStats = collectGroupStatistics(group, numberSemester);
 
         total.merge(groupStats);
     }
@@ -177,9 +179,11 @@ StudentAverageExtremes findStudentAverageExtremes(const Group& group, int semest
         const double average = stats.average();
 
         if (result.bestStudents.empty() || average > result.highestAverage) {
+
             result.highestAverage = average;
             result.bestStudents.clear();
         }
+        
         if (average == result.highestAverage) {
             result.bestStudents.push_back(student.fullname);
         }
