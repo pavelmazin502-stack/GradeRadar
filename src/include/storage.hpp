@@ -4,6 +4,7 @@
 #include "structure.hpp"
 #include "regression.hpp"
 
+#include <istream>
 #include <string>
 #include <vector>
 #include <cstddef>
@@ -30,6 +31,8 @@ bool removeGroup(const std::string& filePath, const std::string& groupCode);
 bool exportGroup(const std::string& filePath, const std::string& groupCode, const std::string& selectedFilePath);
 
 std::vector<GroupSummary> readGroupSummaries(const std::string& filePath);
+
+bool readTrainingRecord(std::istream& input,ForecastSubject& subject,InfoSample& sample);
 
 void appendTrainingSample(const std::string& filePath,ForecastSubject subject,const InfoSample& sample);
 

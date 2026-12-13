@@ -101,19 +101,6 @@ static std::uint32_t readUInt32(std::istream& input) {
     return static_cast<std::uint32_t>(bytes[0]) | (static_cast<std::uint32_t>(bytes[1]) << 8) | (static_cast<std::uint32_t>(bytes[2]) << 16) | (static_cast<std::uint32_t>(bytes[3]) << 24);
 }
 
-static void skipBytes(std::istream& input, std::uint32_t byteCount) {
-    while (byteCount > 0) {
-        // chunk — количество байтов, пропускаемых за один проход
-        const std::uint32_t chunk = byteCount > 4096 ? 4096 : byteCount;
-
-        input.ignore(static_cast<std::streamsize>(chunk));
-        if (input.gcount() != static_cast<std::streamsize>(chunk)) {
-            throw std::runtime_error("Запись в файле оборвана.");
-        }
-
-        byteCount -= chunk;
-    }
-}
 
 void readFileHeader(std::istream& input) {
     char header[5]{
@@ -129,57 +116,16 @@ void readFileHeader(std::istream& input) {
     }
 }
 
-// path — путь к существующему файлу, groupCode — код, который ищем
-static bool containsGroup(const std::filesystem::path& path, const std::string& groupCode) {
-
-    std::ifstream input(path, std::ios::binary);
-
-    readFileHeader(input);
-
-    while (input.peek() != std::char_traits<char>::eof()) {
-        std::uint32_t codeLength = readUInt32(input);
-
-        if (codeLength == groupCode.size()) {
-            std::string savedCode(groupCode.size(), '\0');
-            if (!input.read(savedCode.data(), codeLength)) {
-                throw std::runtime_error("Код группы записан не полностью.");
-            }
-
-            if (savedCode == groupCode) {
-                return true;
-            }
-        } else {
-            skipBytes(input, codeLength);
-        }
-
-        int completedSemesters = input.get();
-        if (completedSemesters < 0 || completedSemesters > 3) {
-            throw std::runtime_error("Неверное число завершённых семестров в файле.");
-        }
-
-        std::uint32_t studentCount = readUInt32(input);
-        for (std::uint32_t index = 0; index < studentCount; ++index) {
-            const std::uint32_t nameLength = readUInt32(input);
-            skipBytes(input, nameLength); // ФИО студента.
-            skipBytes(input, 11);
-        }
-    }
-
-    if (input.bad() || !input.eof()) {
-        throw std::runtime_error("Ошибка чтения файла групп.");
-    }
-
-    return false;
-}
-
 void appendGroup(const std::string& filePath, const Group& group) {
 
     const std::filesystem::path path(filePath);// Путь к файлу
     const bool exists = std::filesystem::exists(path); // Был ли файл до записи
 
-    if (exists && containsGroup(path, group.getCode())) {
+    Group existing("", 0);
+
+    if (exists && findGroup(filePath, group.getCode(), existing)) {
         throw std::invalid_argument("Группа с таким кодом уже существует.");
-    }
+}
 
     // buffer — байты одной новой группы до записи на диск
     std::ostringstream buffer(std::ios::out | std::ios::binary);
@@ -427,6 +373,7 @@ static void writeTrainingRecord(std::ostream& output,ForecastSubject subject,con
     output.put(static_cast<char>(sample.actualGrade));
 }
 
+
 void appendTrainingSample(const std::string& filePath, ForecastSubject subject,const InfoSample& sample) {
 
     if (sample.Grades.size() != trainingInputCount(subject)) {
@@ -457,16 +404,16 @@ void appendTrainingSample(const std::string& filePath, ForecastSubject subject,c
 
             readTrainingHeader(input);
 
-            char bytes[4096];
-            while (input.read(bytes, sizeof(bytes))) {
-                output.write(bytes, sizeof(bytes));
-            }
+            ForecastSubject oldSubject{
 
-            if (input.bad() || !input.eof()) {
-                throw std::runtime_error("Ошибка чтения файла обучения.");
-            }
+            };
+            InfoSample oldSample{
 
-            output.write(bytes, input.gcount());
+            };
+
+            while (readTrainingRecord(input, oldSubject, oldSample)) {
+                writeTrainingRecord(output, oldSubject, oldSample);
+            }
         }
 
         writeTrainingRecord(output, subject, sample);
@@ -490,7 +437,7 @@ static int readTrainingGrade(std::istream& input) {
     return grade;
 }
 
-static bool readTrainingRecord(std::istream& input,ForecastSubject& subject,InfoSample& sample) {
+bool readTrainingRecord(std::istream& input,ForecastSubject& subject,InfoSample& sample) {
 
     const int code = input.get();
 
