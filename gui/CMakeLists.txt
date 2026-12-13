@@ -11,6 +11,8 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 add_executable(GradeRadar
     main.cpp
     window/mainwindow.cpp
+    window/cpp_files/report_window.cpp
+    window/cpp_files/training_window.cpp
     window/cpp_files/analysis_actions.cpp
     window/cpp_files/forecast_actions.cpp
     window/cpp_files/grade_tables.cpp

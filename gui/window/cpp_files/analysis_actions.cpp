@@ -1,199 +1,91 @@
 #include "analysis_actions.hpp"
-
 #include "analysis.hpp"
-#include "storage.hpp"
-#include "student_dialogs.hpp"
 
-#include <QInputDialog>
+#include <QComboBox>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QPlainTextEdit>
-#include <QString>
+#include <QStringList>
 
-#include <cstddef>
-#include <exception>
+AnalysisWindow::AnalysisWindow(QWidget* parent)
+    : ReportWindow(parent, QStringLiteral("Анализ успеваемости"), true) {
+    period = new QComboBox(this);
+    period->addItems({QStringLiteral("Все семестры"), QStringLiteral("1-й семестр"),
+                      QStringLiteral("2-й семестр"), QStringLiteral("3-й семестр")});
+    controls->addWidget(new QLabel(QStringLiteral("Период"), this));
+    controls->addWidget(period, 1);
+    connect(period, &QComboBox::currentIndexChanged, this, &AnalysisWindow::updateReport);
+}
 
-// output — область вывода, stats — уже рассчитанные показатели.
-static void appendStatistics(QPlainTextEdit& output, const GradeStatistics& stats) {
+static void appendStatistics(QPlainTextEdit& out, const GradeStatistics& stats) {
     if (!stats.hasGrades()) {
-        output.appendPlainText(QStringLiteral("За выбранный период нет оценок."));
+        out.appendPlainText(QStringLiteral("За выбранный период нет оценок."));
         return;
     }
-
-    output.appendPlainText(QStringLiteral("Средний балл: %1").arg(stats.average(), 0, 'f', 2));
-    output.appendPlainText(QStringLiteral("Успеваемость: %1%").arg(stats.examRate(), 0, 'f', 2));
-    output.appendPlainText(QStringLiteral("Качество знаний: %1%").arg(stats.GradeGoodRate(), 0, 'f', 2));
+    out.appendPlainText(QStringLiteral("Средний балл: %1").arg(stats.average(), 0, 'f', 2));
+    out.appendPlainText(QStringLiteral("Успеваемость: %1%").arg(stats.examRate(), 0, 'f', 2));
+    out.appendPlainText(QStringLiteral("Качество знаний: %1%").arg(stats.GradeGoodRate(), 0, 'f', 2));
 }
 
-void showGroupAnalysis(QWidget& window, QPlainTextEdit& output, const QString& groupCode) {
+// При выборе всего периода не повторяем один и тот же показатель.
+static QString debts(int semester, int selected, int total) {
+    if (semester == 0) return QStringLiteral("Задолженности за все семестры: %1").arg(total);
+    return QStringLiteral("Задолженности за %1-й семестр: %2\nЗа все семестры: %3")
+        .arg(semester).arg(selected).arg(total);
+}
 
-    bool accepted = false; // Подтвердил ли пользователь выбор.
+static void appendStudentDebts(QPlainTextEdit& out, const Student& student, int semester,
+                               const QString& prefix = {}) {
+    const int total = countDebts(student);
+    const int selected = semester ? collectStatistics(student, semester).failedExams() : total;
+    out.appendPlainText(prefix + debts(semester, selected, total));
+    if (total >= 4) out.appendPlainText(QStringLiteral("Существует риск отчисления за академическую неуспеваемость."));
+}
 
-    const int semester = QInputDialog::getInt(
-        &window,
-        QStringLiteral("Период анализа"),
-        QStringLiteral("Введите номер семестра (0 — все семестры):"),
-        0, 0, 3, 1, &accepted
-    );
+static void appendRanking(QPlainTextEdit& out, const QString& title, double average,
+                          const std::vector<std::string>& names) {
+    QStringList students;
+    for (const auto& name : names) students << QString::fromStdString(name);
+    out.appendPlainText(QStringLiteral("%1 (%2): %3").arg(title).arg(average, 0, 'f', 2)
+                        .arg(students.join(QStringLiteral(", "))));
+}
 
-    if (!accepted) {
-        return;
-    }
-
+void AnalysisWindow::updateReport() {
+    const int semester = period->currentIndex();
+    const Student* student = selectedStudent();
+    const bool all = group.getCode().empty();
+    const auto code = all ? QStringLiteral("Все группы") : QString::fromStdString(group.getCode());
     try {
-        Group group("", 0); // Сюда прочитаем выбранную группу.
-
-        if (!findGroup("data/groups.bin", groupCode.toStdString(), group)) {
-            output.setPlainText(
-                QStringLiteral("Группа %1 не найдена.").arg(groupCode)
-            );
-            return;
-        }
-
-        const GradeStatistics stats = collectGroupStatistics(group, semester);
-        const QString period = semester == 0
-            ? QStringLiteral("все семестры")
-            : QStringLiteral("%1-й семестр").arg(semester);
-
-        output.setPlainText(
-            QStringLiteral("Группа %1 — %2").arg(groupCode).arg(period)
-        );
-
-        appendStatistics(output, stats);
-
-        const StudentAverageExtremes ranking = findStudentAverageExtremes(group, semester);
-        
-        if (!ranking.bestStudents.empty()) {
-            const auto appendStudents = [&output](
-                const QString& title,
-                double average,
-                const std::vector<std::string>& names
-            ) {
-                output.appendPlainText(
-                    QStringLiteral("\n%1 (средний балл: %2)")
-                        .arg(title)
-                        .arg(average, 0, 'f', 2)
-                );
-                for (const std::string& name : names) {
-                    output.appendPlainText(QString::fromStdString(name));
+        const auto stats = [&](int periodNumber) {
+            if (all) return collectAllGroupsStatistics("data/groups.bin", periodNumber);
+            if (student) return collectStatistics(*student, periodNumber);
+            return collectGroupStatistics(group, periodNumber);
+        };
+        const auto selected = stats(semester);
+        output->setPlainText(code + QStringLiteral(" · ") + period->currentText());
+        if (student) output->appendPlainText(QString::fromStdString(student->fullname));
+        appendStatistics(*output, selected);
+        if (student) {
+            appendStudentDebts(*output, *student, semester);
+        } else {
+            const int total = semester ? stats(0).failedExams() : selected.failedExams();
+            output->appendPlainText(debts(semester, selected.failedExams(), total));
+            if (!all) {
+                const auto ranking = findStudentAverageExtremes(group, semester);
+                if (!ranking.bestStudents.empty()) {
+                    appendRanking(*output, QStringLiteral("\nЛучшие студенты"),
+                                  ranking.highestAverage, ranking.bestStudents);
+                    appendRanking(*output, QStringLiteral("Худшие студенты"),
+                                  ranking.lowestAverage, ranking.worstStudents);
                 }
-            };
-
-            appendStudents(
-                QStringLiteral("Лучшие студенты"),
-                ranking.highestAverage,
-                ranking.bestStudents
-            );
-            appendStudents(
-                QStringLiteral("Худшие студенты"),
-                ranking.lowestAverage,
-                ranking.worstStudents
-            );
-        }
-
-        output.appendPlainText(QStringLiteral("\nЗадолженности за все семестры"));
-
-        for (const Student& student : group.getStudents()) {
-            const int debts = countDebts(student);
-            QString line = QStringLiteral("%1 — долгов: %2")
-                .arg(QString::fromStdString(student.fullname))
-                .arg(debts);
-
-            if (debts >= 4) {
-                line += QStringLiteral(" — Готовиться к отчислению");
+                for (const auto& member : group.getStudents()) {
+                    appendStudentDebts(*output, member, semester,
+                        QStringLiteral("\n%1\n").arg(QString::fromStdString(member.fullname)));
+                }
             }
-
-            output.appendPlainText(line);
         }
+        output->moveCursor(QTextCursor::Start);
     } catch (const std::exception& error) {
-        output.setPlainText(QString::fromUtf8(error.what()));
-    }
-}
-
-void showStudentAnalysis(QWidget& window, QPlainTextEdit& output, const QString& groupCode) {
-    bool accepted = false;
-
-    try {
-        Group group("", 0); // Сюда прочитаем выбранную группу.
-
-        if (!findGroup("data/groups.bin", groupCode.toStdString(), group)) {
-            output.setPlainText(
-                QStringLiteral("Группа %1 не найдена.").arg(groupCode)
-            );
-            return;
-        }
-
-        const auto& students = group.getStudents();
-        std::size_t studentIndex = 0; // Позиция выбранного студента.
-
-        if (!chooseStudent(window, students, studentIndex)) {
-            return;
-        }
-
-        const int semester = QInputDialog::getInt(
-            &window,
-            QStringLiteral("Период анализа"),
-            QStringLiteral("Введите номер семестра (0 — все семестры):"),
-            0, 0, 3, 1, &accepted
-        );
-
-        if (!accepted) {
-            return;
-        }
-
-        const Student& student = students[studentIndex];
-        const GradeStatistics stats = collectStatistics(student, semester);
-
-        const QString period = semester == 0
-            ? QStringLiteral("все семестры")
-            : QStringLiteral("%1-й семестр").arg(semester);
-
-        output.setPlainText(
-            QStringLiteral("%1 — группа %2\nПериод: %3")
-                .arg(QString::fromStdString(student.fullname))
-                .arg(groupCode)
-                .arg(period)
-        );
-
-        appendStatistics(output, stats);
-
-        const int debts = countDebts(student);
-        output.appendPlainText(
-            QStringLiteral("Задолженностей за все семестры: %1").arg(debts)
-        );
-
-        if (debts >= 4) {
-            output.appendPlainText(QStringLiteral("Готовиться к отчислению"));
-        }
-    } catch (const std::exception& error) {
-        output.setPlainText(QString::fromUtf8(error.what()));
-    }
-}
-
-void showAllGroupsAnalysis(QWidget& window, QPlainTextEdit& output) {
-
-    bool accepted = false; // Подтвердил ли пользователь выбор периода
-
-    const int semester = QInputDialog::getInt(
-        &window,
-        QStringLiteral("Анализ всех групп"),
-        QStringLiteral("Введите номер семестра (0 — все семестры):"),
-        0, 0, 3, 1, &accepted
-    );
-
-    if (!accepted) {
-        return;
-    }
-
-    try {
-        const GradeStatistics stats =
-            collectAllGroupsStatistics("data/groups.bin", semester);
-
-        const QString period = semester == 0
-            ? QStringLiteral("все семестры")
-            : QStringLiteral("%1-й семестр").arg(semester);
-
-        output.setPlainText(QStringLiteral("Все группы — %1").arg(period));
-        appendStatistics(output, stats);
-    } catch (const std::exception& error) {
-        output.setPlainText(QString::fromUtf8(error.what()));
+        output->setPlainText(QString::fromUtf8(error.what()));
     }
 }

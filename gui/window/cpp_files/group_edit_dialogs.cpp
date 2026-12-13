@@ -3,6 +3,9 @@
 #include "grade_tables.hpp"
 #include "group_actions.hpp"
 #include "storage.hpp"
+#include <filesystem>
+#include <stdexcept>
+#include <system_error>
 #include "student_dialogs.hpp"
 
 #include <QComboBox>
@@ -14,6 +17,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QRegularExpression>
 #include <QString>
 #include <QStringList>
 
@@ -24,8 +28,23 @@
 #include <string>
 #include <vector>
 
+static bool checkNameField(QLineEdit* field, const QString& label, bool optional = false) {
+    const QString value = field->text().trimmed();
+    static const QRegularExpression pattern(
+        QStringLiteral(R"(^[\p{L}][\p{L}\p{M}]*(?:[ ’'-]\p{L}[\p{L}\p{M}]*)*$)"));
+    if ((optional && value.isEmpty()) || pattern.match(value).hasMatch()) {
+        return true;
+    }
+    QMessageBox::warning(field->window(), QStringLiteral("Проверьте ФИО"),
+        QStringLiteral("Проверьте поле «%1». Введите буквы. Между частями имени "
+                       "допускаются пробел, дефис или апостроф.").arg(label));
+    field->setFocus();
+    field->selectAll();
+    return false;
+}
+
 // parent — главное окно, student — объект, который заполним из формы.
-static bool readStudentFromDialog(QWidget& parent, Student& student) {
+static bool readStudentFromDialog(QWidget& parent, Student& student, int completedSemesters) {
     QDialog dialog(&parent);
     dialog.setWindowTitle(QStringLiteral("Данные студента"));
 
@@ -39,12 +58,16 @@ static bool readStudentFromDialog(QWidget& parent, Student& student) {
     form->addRow(QStringLiteral("Отчество (если есть)"), patronymic);
 
     // Для каждого предмета создаём список допустимых оценок.
-    const auto addGradeFields = [form, &dialog](const QStringList& subjects) {
+    const auto addGradeFields = [form, &dialog, completedSemesters](int semester, const QStringList& subjects) {
         std::vector<QComboBox*> fields; // Поля в порядке предметов.
 
         for (const QString& subject : subjects) {
             auto* field = new QComboBox(&dialog);
             field->addItem(QStringLiteral("Нет оценки"), 0);
+            if (semester > completedSemesters) {
+                field->setEnabled(false);
+                field->setToolTip(QStringLiteral("Семестр ещё не завершён"));
+            }
 
             for (int grade = 2; grade <= 5; ++grade) {
                 field->addItem(QString::number(grade), grade);
@@ -58,7 +81,7 @@ static bool readStudentFromDialog(QWidget& parent, Student& student) {
     };
 
     form->addRow(new QLabel(QStringLiteral("1-й семестр"), &dialog));
-    const auto first = addGradeFields({
+    const auto first = addGradeFields(1, {
         QStringLiteral("Математический анализ"),
         QStringLiteral("Линейная алгебра"),
         QStringLiteral("Информатика"),
@@ -66,14 +89,14 @@ static bool readStudentFromDialog(QWidget& parent, Student& student) {
     });
 
     form->addRow(new QLabel(QStringLiteral("2-й семестр"), &dialog));
-    const auto second = addGradeFields({
+    const auto second = addGradeFields(2, {
         QStringLiteral("Теория вероятностей и матстатистика"),
         QStringLiteral("Программирование"),
         QStringLiteral("Математический анализ")
     });
 
     form->addRow(new QLabel(QStringLiteral("3-й семестр"), &dialog));
-    const auto third = addGradeFields({
+    const auto third = addGradeFields(3, {
         QStringLiteral("Программирование"),
         QStringLiteral("Электротехника"),
         QStringLiteral("Английский язык"),
@@ -88,15 +111,11 @@ static bool readStudentFromDialog(QWidget& parent, Student& student) {
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
 
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
-        if (surname->text().trimmed().isEmpty() ||
-            firstName->text().trimmed().isEmpty()) {
-            QMessageBox::warning(
-                &dialog, QStringLiteral("Проверьте ФИО"),
-                QStringLiteral("Введите фамилию и имя.")
-            );
+        if (!checkNameField(surname, QStringLiteral("Фамилия")) ||
+            !checkNameField(firstName, QStringLiteral("Имя")) ||
+            !checkNameField(patronymic, QStringLiteral("Отчество"), true)) {
             return;
         }
-
         dialog.accept();
     });
 
@@ -128,7 +147,7 @@ static bool readStudentFromDialog(QWidget& parent, Student& student) {
     return true;
 }
 
-void addGroupFromDialog(QWidget& window, QPlainTextEdit& output) {
+bool addGroupFromDialog(QWidget& window, QPlainTextEdit& output) {
     bool accepted = false; // Пользователь подтвердил ввод или отменил его.
 
     const QString groupCode = QInputDialog::getItem(
@@ -136,7 +155,27 @@ void addGroupFromDialog(QWidget& window, QPlainTextEdit& output) {
         QStringLiteral("Выберите группу:"), availableGroupCodes(), 0, false, &accepted
     );
     if (!accepted) {
-        return;
+        return false;
+    }
+
+    const std::string path = "data/groups.bin";
+    bool firstFile = false;
+    try {
+        std::error_code error;
+        const bool exists = std::filesystem::exists(path, error);
+        if (error) {
+            throw std::runtime_error("Не удалось проверить файл групп. Проверьте путь и права доступа.");
+        }
+        firstFile = !exists;
+        Group existing("", 0);
+        if (!firstFile && findGroup(path, groupCode.toStdString(), existing)) {
+            QMessageBox::information(&window, QStringLiteral("Добавить группу"),
+                QStringLiteral("Группа %1 уже существует.").arg(groupCode));
+            return false;
+        }
+    } catch (const std::exception& error) {
+        QMessageBox::warning(&window, QStringLiteral("Ошибка чтения"), QString::fromUtf8(error.what()));
+        return false;
     }
 
     const int completedSemesters = QInputDialog::getInt(
@@ -144,7 +183,7 @@ void addGroupFromDialog(QWidget& window, QPlainTextEdit& output) {
         QStringLiteral("Число завершённых семестров:"), 2, 0, 3, 1, &accepted
     );
     if (!accepted) {
-        return;
+        return false;
     }
 
     const int studentCount = QInputDialog::getInt(
@@ -153,47 +192,38 @@ void addGroupFromDialog(QWidget& window, QPlainTextEdit& output) {
         std::numeric_limits<int>::max(), 1, &accepted
     );
     if (!accepted) {
-        return;
+        return false;
     }
 
     Group group(groupCode.toStdString(), completedSemesters);
 
     for (int index = 0; index < studentCount; ++index) {
         Student student{};
-        if (!readStudentFromDialog(window, student)) {
-            return;
+        if (!readStudentFromDialog(window, student, completedSemesters)) {
+            return false;
         }
 
         group.addStudent(student);
     }
 
     try {
-        appendGroup("data/groups.bin", group);
+        appendGroup(path, group);
+        QMessageBox::information(&window, QStringLiteral("Добавить группу"),
+            firstFile ? QStringLiteral("Файл groups.bin создан. Группа %1 добавлена.").arg(groupCode)
+                      : QStringLiteral("Группа %1 добавлена.").arg(groupCode));
         showGroups(output);
+        return true;
     } catch (const std::exception& error) {
         QMessageBox::warning(
             &window, QStringLiteral("Ошибка сохранения"),
             QString::fromUtf8(error.what())
         );
+        return false;
     }
 }
 
-void removeGroupFromDialog(QWidget& window, QPlainTextEdit& output) {
-    bool accepted = false; // Подтвердил ли пользователь выбор группы.
-
-    const QString groupCode = QInputDialog::getItem(
-        &window,
-        QStringLiteral("Удалить группу"),
-        QStringLiteral("Выберите группу:"),
-        availableGroupCodes(),
-        0,
-        false,
-        &accepted
-    );
-
-    if (!accepted) {
-        return;
-    }
+bool removeGroupFromDialog(QWidget& window, const QString& groupCode) {
+    if (groupCode.isEmpty()) return false;
 
     const auto answer = QMessageBox::question(
         &window,
@@ -204,7 +234,7 @@ void removeGroupFromDialog(QWidget& window, QPlainTextEdit& output) {
     );
 
     if (answer != QMessageBox::Yes) {
-        return;
+        return false;
     }
 
     try {
@@ -216,16 +246,19 @@ void removeGroupFromDialog(QWidget& window, QPlainTextEdit& output) {
                 QStringLiteral("Удаление группы"),
                 QStringLiteral("Группа %1 не найдена.").arg(groupCode)
             );
-            return;
+            return false;
         }
 
-        showGroups(output); // Читаем обновлённый файл и показываем список.
+        QMessageBox::information(&window, QStringLiteral("Удаление группы"),
+            QStringLiteral("Группа %1 удалена.").arg(groupCode));
+        return true;
     } catch (const std::exception& error) {
         QMessageBox::warning(
             &window,
             QStringLiteral("Ошибка удаления"),
             QString::fromUtf8(error.what())
         );
+        return false;
     }
 }
 
@@ -255,6 +288,13 @@ bool editSelectedGroupGrade(QWidget& window, const QString& groupCode) {
             return false;
         }
 
+        const int completed = group.getCompletedSemesters();
+        if (completed == 0) {
+            QMessageBox::information(&window, title, QStringLiteral(
+                "Нет завершённых семестров. Укажите их число в разделе «Редактировать группу»."));
+            return false;
+        }
+
         QStringList studentChoices; // Номера и ФИО студентов для выбора.
         for (const Student& student : students) {
             studentChoices.append(
@@ -275,7 +315,11 @@ bool editSelectedGroupGrade(QWidget& window, const QString& groupCode) {
         const auto studentIndex = static_cast<std::size_t>(studentChoices.indexOf(selectedStudent));
         Student editedStudent = students[studentIndex]; // Копия выбранного студента.
 
-        QStringList subjects = gradeTableHeaders().mid(1); // Берём столбцы после ФИО.
+        // В заголовках предметы сгруппированы по семестрам.
+        auto count = editedStudent.First.size();
+        if (completed >= 2) count += editedStudent.Second.size();
+        if (completed >= 3) count += editedStudent.Third.size();
+        QStringList subjects = gradeTableHeaders().mid(1, static_cast<qsizetype>(count));
         for (QString& subject : subjects) {
             subject.replace('\n', QStringLiteral(" — "));
         }
@@ -353,6 +397,7 @@ bool editSelectedGroupGrade(QWidget& window, const QString& groupCode) {
         }
 
         if (replaceGroup("data/groups.bin", updatedGroup)) {
+            QMessageBox::information(&window, title, QStringLiteral("Оценка сохранена."));
             return true;
         }
 
@@ -391,16 +436,11 @@ static bool readUpdatedName(QWidget& window, std::string& fullname) {
 
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
-        if (surname->text().trimmed().isEmpty() ||
-            firstName->text().trimmed().isEmpty()) {
-            QMessageBox::warning(
-                &dialog,
-                QStringLiteral("Проверьте ФИО"),
-                QStringLiteral("Введите фамилию и имя.")
-            );
+        if (!checkNameField(surname, QStringLiteral("Фамилия")) ||
+            !checkNameField(firstName, QStringLiteral("Имя")) ||
+            !checkNameField(patronymic, QStringLiteral("Отчество"), true)) {
             return;
         }
-
         dialog.accept();
     });
 
@@ -472,6 +512,12 @@ bool editSelectedGroup(QWidget& window, const QString& groupCode) {
                     return false;
                 }
 
+                if (group.hasGradesAfter(completedSemesters)) {
+                    QMessageBox::warning(&window, title, QStringLiteral(
+                        "За более поздние семестры уже есть оценки. "
+                        "Сначала снимите их через «Изменить оценку студента». Данные не изменены."));
+                    return false;
+                }
                 details += QStringLiteral("\nНовое значение: %1").arg(completedSemesters);
                 break;
             }
@@ -494,7 +540,7 @@ bool editSelectedGroup(QWidget& window, const QString& groupCode) {
 
             case 2: {
                 Student student{};
-                if (!readStudentFromDialog(window, student)) {
+                if (!readStudentFromDialog(window, student, completedSemesters)) {
                     return false;
                 }
 
@@ -543,6 +589,7 @@ bool editSelectedGroup(QWidget& window, const QString& groupCode) {
             return false;
         }
 
+        QMessageBox::information(&window, title, QStringLiteral("Изменения группы сохранены."));
         return true;
 
     } catch (const std::exception& error) {

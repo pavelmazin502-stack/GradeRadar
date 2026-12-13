@@ -1,12 +1,11 @@
-#ifndef ANALYSIS_ACTIONS_HPP
-#define ANALYSIS_ACTIONS_HPP
+#pragma once
 
-class QPlainTextEdit;
-class QString;
-class QWidget;
+#include "report_window.hpp"
 
-void showGroupAnalysis(QWidget& window, QPlainTextEdit& output, const QString& groupCode);
-void showStudentAnalysis(QWidget& window, QPlainTextEdit& output, const QString& groupCode);
-void showAllGroupsAnalysis(QWidget& window, QPlainTextEdit& output);
-
-#endif
+class AnalysisWindow final : public ReportWindow {
+public:
+    explicit AnalysisWindow(QWidget* parent);
+private:
+    void updateReport() override;
+    QComboBox* period;
+};

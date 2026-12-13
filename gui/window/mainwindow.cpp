@@ -6,6 +6,10 @@
 #include "group_actions.hpp"
 #include "group_edit_dialogs.hpp"
 #include "storage.hpp"
+#include "training_window.hpp"
+#include <filesystem>
+#include <stdexcept>
+#include <system_error>
 
 #include <QAbstractItemView>
 #include <QComboBox>
@@ -24,19 +28,16 @@
 
 #include <exception>
 #include <initializer_list>
-#include <filesystem>
 
 MainWindow::MainWindow() {
     setWindowTitle(QStringLiteral("GradeRadar"));
-
-
-    resize(1000, 600);
+    resize(1060, 700);
 
     auto* layout = new QHBoxLayout(this);
     layout->setContentsMargins(16, 16, 16, 16);
     layout->setSpacing(16);
 
-    auto* showButton = new QPushButton(QStringLiteral("Список всех студентов "), this);
+    auto* showButton = new QPushButton(QStringLiteral("Список всех студентов"), this);
     auto* addButton = new QPushButton(QStringLiteral("Добавить группу"), this);
     auto* findButton = new QPushButton(QStringLiteral("Найти группу"), this);
     auto* groupsOutput = new QPlainTextEdit(this); // Область вывода групп.
@@ -46,14 +47,20 @@ MainWindow::MainWindow() {
     auto* editButton = new QPushButton(QStringLiteral("Изменить оценку студента"), this);
     auto* editGroupButton = new QPushButton(QStringLiteral("Редактировать группу"), this);
     auto* sortButton = new QPushButton(QStringLiteral("Сортировка и фильтрация"), this);
-    auto* analysisButton = new QPushButton(QStringLiteral("Анализ группы"), this);
-    auto* studentAnalysisButton = new QPushButton(QStringLiteral("Анализ студента"), this);
-    auto* allGroupsAnalysisButton = new QPushButton(QStringLiteral("Анализ всех групп"), this);
-    auto* trainingButton = new QPushButton(QStringLiteral("Добавить обучающую запись"), this);
-    auto* showTrainingButton = new QPushButton(QStringLiteral("Показать обучающие записи"), this);
-    auto* removeTrainingButton = new QPushButton(QStringLiteral("Удалить обучающую запись"), this);
+    auto* analysisButton = new QPushButton(QStringLiteral("Анализ"), this);
+    auto* forecastButton = new QPushButton(QStringLiteral("Прогноз"), this);
+    auto* trainingButton = new QPushButton(QStringLiteral("Обучающие записи"), this);
     auto* exitButton = new QPushButton(QStringLiteral("Выход"), this);
-    auto* circuitryForecastButton = new QPushButton(QStringLiteral("Прогноз на 4 семестр "), this);
+
+    auto* analysis = new AnalysisWindow(this);
+    auto* forecast = new ForecastWindow(this);
+    auto* training = new TrainingWindow(this, [forecast] {
+        forecast->trainingChanged();
+    });
+    const auto refreshReports = [analysis, forecast] {
+        analysis->refresh();
+        forecast->refresh();
+    };
 
     groupsOutput->setReadOnly(true);
 
@@ -72,7 +79,6 @@ MainWindow::MainWindow() {
 
     auto* tabs = new QTabWidget(sidebar);
     sidebarLayout->addWidget(tabs, 1);
-    sidebarLayout->addWidget(exitButton);
 
     // actions — кнопки, которые разместим на одной вкладке.
     const auto addTab = [tabs](const QString& title,std::initializer_list<QPushButton*> actions) {
@@ -91,8 +97,13 @@ MainWindow::MainWindow() {
 
     addTab(QStringLiteral("Группы"), {showButton, findButton, addButton, editGroupButton, editButton, sortButton, removeButton});
     addTab(QStringLiteral("Выгрузка"), {exportButton, showExportButton});
-    addTab(QStringLiteral("Анализ"), {studentAnalysisButton, analysisButton, allGroupsAnalysisButton  });
-    addTab(QStringLiteral("Прогноз"), {trainingButton,showTrainingButton,removeTrainingButton,circuitryForecastButton});
+
+    auto* reports = new QHBoxLayout;
+    reports->addWidget(analysisButton);
+    reports->addWidget(forecastButton);
+    sidebarLayout->addLayout(reports);
+    sidebarLayout->addWidget(trainingButton);
+    sidebarLayout->addWidget(exitButton);
 
     auto* resultsLayout = new QVBoxLayout;
     auto* resultsTitle = new QLabel(QStringLiteral("Результаты"), this);
@@ -110,7 +121,9 @@ MainWindow::MainWindow() {
     auto* gradesTable = new QTableWidget(gradesPage);
     gradesTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     gradesTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    gradesTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    gradesTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    gradesTable->horizontalHeader()->setStretchLastSection(true);
+    gradesTable->horizontalHeader()->setMinimumSectionSize(100);
 
     gradesLayout->addWidget(semesterBox);
     gradesLayout->addWidget(gradesTable, 1);
@@ -140,22 +153,25 @@ MainWindow::MainWindow() {
         try {
             const char* groupsFile = "data/groups.bin";
 
-            if (std::filesystem::exists(groupsFile)) {
+            std::error_code error;
+            const bool exists = std::filesystem::exists(groupsFile, error);
+            if (error) {
+                throw std::runtime_error("Не удалось проверить файл групп. Проверьте путь и права доступа.");
+            }
+            if (exists) {
                 for (const GroupSummary& summary : readGroupSummaries(groupsFile)) {
                     auto* item = new QListWidgetItem(QString::fromStdString(summary.code));
-
                     item->setSizeHint(QSize(0, 32));
                     groupList->addItem(item);
                 }
             }
 
             if (groupList->count() == 0) {
-                groupsOutput->setPlainText(QStringLiteral("Групп пока нет. Нажмите «Добавить группу»"));
+                groupsOutput->setPlainText(QStringLiteral("Групп пока нет. Нажмите «Добавить группу»."));
                 return;
             }
 
             groupList->sortItems(Qt::AscendingOrder);
-
         } catch (const std::exception& error) {
             groupsOutput->setPlainText(QString::fromUtf8(error.what()));
         }
@@ -170,7 +186,6 @@ MainWindow::MainWindow() {
         const QString code = selected->text();
 
         try {
-
             Group group("", 0);
             if (!findGroup("data/groups.bin", code.toStdString(), group)) {
                 groupsOutput->setPlainText(
@@ -179,7 +194,7 @@ MainWindow::MainWindow() {
                 return;
             }
 
-            // У списка индексы 0–2, а номера семестров — 1–3
+            // У списка индексы 0–2, а номера семестров — 1–3.
             const int semester = semesterBox->currentIndex() + 1;
 
             fillSemesterTable(*gradesTable, group, semester);
@@ -234,9 +249,10 @@ MainWindow::MainWindow() {
         }
     );
 
-    QObject::connect(addButton, &QPushButton::clicked, this,[this, groupsOutput, refreshGroupList] {
-        addGroupFromDialog(*this, *groupsOutput);
+    QObject::connect(addButton, &QPushButton::clicked, this,[this, groupsOutput, refreshGroupList, refreshReports] {
+        if (!addGroupFromDialog(*this, *groupsOutput)) return;
         refreshGroupList();
+        refreshReports();
     });
 
     QObject::connect(findButton, &QPushButton::clicked, this, [this, groupsOutput] {
@@ -254,22 +270,30 @@ MainWindow::MainWindow() {
     showExportedGroup(*this);
     });
 
-    QObject::connect(removeButton, &QPushButton::clicked, this,[this, groupsOutput, refreshGroupList] {
-    removeGroupFromDialog(*this, *groupsOutput);
-    refreshGroupList();
-    });
+    QObject::connect(removeButton, &QPushButton::clicked, this,
+        [this, selectedGroupCode, groupList, refreshGroupList, refreshReports] {
+            const QString code = selectedGroupCode();
+            if (code.isEmpty() || !removeGroupFromDialog(*this, code)) return;
 
-    QObject::connect(editButton, &QPushButton::clicked, this,[this, selectedGroupCode, refreshGrades] {
+            refreshGroupList();
+            if (groupList->count() > 0) groupList->setCurrentRow(0);
+            refreshReports();
+        }
+    );
+
+    QObject::connect(editButton, &QPushButton::clicked, this,[this, selectedGroupCode, refreshGrades, refreshReports] {
         const QString code = selectedGroupCode();
         if (!code.isEmpty() && editSelectedGroupGrade(*this, code)) {
             refreshGrades();
+            refreshReports();
         }
     });
 
-    QObject::connect(editGroupButton, &QPushButton::clicked, this,[this, selectedGroupCode, refreshGrades] {
+    QObject::connect(editGroupButton, &QPushButton::clicked, this,[this, selectedGroupCode, refreshGrades, refreshReports] {
         const QString code = selectedGroupCode();
         if (!code.isEmpty() && editSelectedGroup(*this, code)) {
             refreshGrades();
+            refreshReports();
         }
     });
 
@@ -277,47 +301,18 @@ MainWindow::MainWindow() {
     showSortedGroups(*this, *groupsOutput);
     });
 
-    QObject::connect(analysisButton, &QPushButton::clicked, this,[this, groupList, groupsOutput] {
-        const QListWidgetItem* selected = groupList->currentItem();
-
-        if (selected == nullptr) {
-            groupsOutput->setPlainText(QStringLiteral("Сначала выберите группу в списке слева."));
-            return;
-        }
-        showGroupAnalysis(*this, *groupsOutput, selected->text());
-    }); 
-    QObject::connect(studentAnalysisButton, &QPushButton::clicked, this,[this, groupList, groupsOutput] {
-        const QListWidgetItem* selected = groupList->currentItem();
-
-        if (selected == nullptr) {
-            groupsOutput->setPlainText(QStringLiteral("Сначала выберите группу в списке слева."));
-            return;
-        }
-
-        showStudentAnalysis(*this, *groupsOutput, selected->text());
-    });     
-    
-    QObject::connect(allGroupsAnalysisButton, &QPushButton::clicked, this,[this, groupsOutput] { showAllGroupsAnalysis(*this, *groupsOutput);});
-
-    QObject::connect(trainingButton, &QPushButton::clicked, this, [this] {addTrainingSampleFromDialog(*this);});
-
-    QObject::connect(showTrainingButton, &QPushButton::clicked, this,[this, groupsOutput] {showTrainingSamplesFromDialog(*this, *groupsOutput);});
-
-    QObject::connect(removeTrainingButton, &QPushButton::clicked, this,[this] {removeTrainingSampleFromDialog(*this);});
-
-    QObject::connect(exitButton, &QPushButton::clicked, this, &QWidget::close);
-
-    QObject::connect(circuitryForecastButton, &QPushButton::clicked, this,[this, groupList, groupsOutput] {
-
-        const QListWidgetItem* selected = groupList->currentItem();
-
-        if (selected == nullptr) {
-            groupsOutput->setPlainText(QStringLiteral("Сначала выберите группу в списке слева."));
-            return;
-        }
-
-        showStudentForecast(*this, *groupsOutput, selected->text());
+    const auto openReport = [groupList](ReportWindow* report) {
+        const auto* item = groupList->currentItem();
+        report->openFor(item ? item->text() : QString());
+    };
+    connect(analysisButton, &QPushButton::clicked, analysis, [openReport, analysis] {
+        openReport(analysis);
     });
+    connect(forecastButton, &QPushButton::clicked, forecast, [openReport, forecast] {
+        openReport(forecast);
+    });
+    connect(trainingButton, &QPushButton::clicked, training, &TrainingWindow::openList);
+    connect(exitButton, &QPushButton::clicked, this, &QWidget::close);
 
     QObject::connect(groupList, &QListWidget::itemClicked, this, refreshGrades);
 
@@ -327,7 +322,7 @@ MainWindow::MainWindow() {
             color: #E8EEF7;
         }
 
-        QListWidget, QPlainTextEdit, QTabWidget::pane {
+        QListWidget, QPlainTextEdit, QTableWidget, QTabWidget::pane {
             background: #1D283A;
             border: 1px solid #34445C;
             border-radius: 6px;
@@ -350,6 +345,25 @@ MainWindow::MainWindow() {
             color: #E8EEF7;
             border: 1px solid #425370;
             padding: 6px 9px;
+        }
+
+        QTableWidget {
+            gridline-color: #425370;
+            selection-background-color: #156E75;
+        }
+
+        QHeaderView::section, QTableCornerButton::section {
+            background: #26354B;
+            border: 1px solid #34445C;
+            padding: 4px;
+        }
+
+        QComboBox {
+            min-height: 24px;
+        }
+
+        QPushButton:disabled, QComboBox:disabled {
+            color: #8494A9;
         }
 
         QPushButton:hover {

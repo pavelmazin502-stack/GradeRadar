@@ -92,7 +92,12 @@ void fillSemesterTable(QTableWidget& table, const Group& group, int semester) {
     for (int index = 0; index < gradeCounts[semesterIndex]; ++index) {
         const QString heading = gradeTableHeaders()[firstColumns[semesterIndex] + index];
         // В старом заголовке после переноса строки указан семестр.
-        headers.append(heading.section(QLatin1Char('\n'), 0, 0));
+        QString title = heading.section(QLatin1Char('\n'), 0, 0);
+        if (title.size() > 18) {
+            const auto split = title.lastIndexOf(' ', title.size() / 2 + 2);
+            if (split > 0) title[split] = QLatin1Char('\n');
+        }
+        headers.append(title);
     }
 
     table.setRowCount(0);

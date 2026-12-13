@@ -1,14 +1,15 @@
-#ifndef FORECAST_ACTIONS_HPP
-#define FORECAST_ACTIONS_HPP
+#pragma once
 
-class QPlainTextEdit;
-class QString;
-class QWidget;
+#include "report_window.hpp"
 
-void addTrainingSampleFromDialog(QWidget& window);
-void showStudentForecast(QWidget& window, QPlainTextEdit& output, const QString& groupCode);
+class QPushButton;
 
-void showTrainingSamplesFromDialog(QWidget& window, QPlainTextEdit& output);
-void removeTrainingSampleFromDialog(QWidget& window);
-
-#endif
+class ForecastWindow final : public ReportWindow {
+public:
+    explicit ForecastWindow(QWidget* parent);
+    void trainingChanged();
+private:
+    void updateReport() override;
+    void calculate();
+    QPushButton* calculateButton;
+};
