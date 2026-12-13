@@ -9,6 +9,7 @@
 #include <sstream>
 #include <stdexcept>
 
+// prompt — текст, который показываем перед вводом.
 static std::string readLine(const std::string& prompt) {
     std::cout << prompt;
 
@@ -20,12 +21,12 @@ static std::string readLine(const std::string& prompt) {
     return line;
 }
 
-// minValue и maxValue — включительные границы допустимого целого числа
+// minValue и maxValue — включительные границы допустимого целого числа.
 static long long readInteger(const std::string& prompt, long long minValue,long long maxValue) {
 
     while (true) {
         std::istringstream input(readLine(prompt));
-        long long number = 0;
+        long long number = 0; // Число, прочитанное из строки.
 
         if ((input >> number) && number >= minValue && number <= maxValue) {
             input >> std::ws; // Пропускаем пробелы после числа.
@@ -38,10 +39,10 @@ static long long readInteger(const std::string& prompt, long long minValue,long 
     }
 }
 
+// allowEmpty разрешает пустой ввод для отчества.
 static std::string readNamePart(const std::string& prompt, bool allowEmpty) {
-
     while (true) {
-        const std::string value = readLine(prompt);
+        const std::string value = readLine(prompt); // Введённая часть ФИО.
         const auto first = value.find_first_not_of(" \t\r");
 
         if (first != std::string::npos) {
@@ -59,10 +60,11 @@ static std::string readNamePart(const std::string& prompt, bool allowEmpty) {
 
 double readGradeWeight(const std::string& subject) {
     while (true) {
-        const std::string line = readLine("Выберите вес оценки по " + subject + " от 0 до 1: ");
+        const std::string line =
+            readLine("Выберите вес оценки по " + subject + " от 0 до 1: ");
 
         std::istringstream input(line);
-        double weight = 0.0; // Вес, введённый пользователем
+        double weight = 0.0; // Вес, введённый пользователем.
 
         if ((input >> weight) && weight >= 0.0 && weight <= 1.0) {
             input >> std::ws;
@@ -121,7 +123,6 @@ std::string readGroupCode() {
 
     std::cout << "Учебные группы\n";
     for (std::size_t index = 0; index < groups.size(); ++index) {
-
         std::cout << index + 1 << ". " << groups[index] << '\n';
     }
 
@@ -130,7 +131,7 @@ std::string readGroupCode() {
     return groups[static_cast<std::size_t>(choice - 1)];
 }
 
-Student readStudentData() {
+Student readStudentData(int completedSemesters) {
     Student student{}; // Студент, чьи данные заполняем.
 
     const std::string surname = readNamePart("Введите фамилию: ", false);
@@ -143,6 +144,7 @@ Student readStudentData() {
         student.fullname += " " + patronymic;
     }
 
+    if (completedSemesters < 1) return student;
     std::cout << "\nОценки за 1-й семестр\n";
     student.First = {
         readGrade("математическому анализу"),
@@ -151,6 +153,7 @@ Student readStudentData() {
         readGrade("истории России")
     };
 
+    if (completedSemesters < 2) return student;
     std::cout << "\nОценки за 2-й семестр\n";
     student.Second = {
         readGrade("теории вероятностей и математической статистике"),
@@ -158,6 +161,7 @@ Student readStudentData() {
         readGrade("математическому анализу")
     };
 
+    if (completedSemesters < 3) return student;
     std::cout << "\nОценки за 3-й семестр\n";
     student.Third = {
         readGrade("программированию"),
@@ -170,10 +174,7 @@ Student readStudentData() {
 }
 
 StudentInfo readStudentRecord() {
-    StudentInfo record{
-
-    }; 
-
+    StudentInfo record{}; // Данные одного студента вместе с его группой.
     record.groupCode = readGroupCode();
     record.student = readStudentData();
     return record;
@@ -182,15 +183,22 @@ StudentInfo readStudentRecord() {
 Group readGroupRecord() {
     const std::string groupCode = readGroupCode();
 
-    const int completedSemesters = static_cast<int>(readInteger("Введите число завершённых семестров от 0 до 3: ", 0, 3));
+    const int completedSemesters = static_cast<int>(readInteger(
+        "Введите число завершённых семестров от 0 до 3: ", 0, 3
+    ));
 
-    const long long studentCount = readInteger("Введите количество студентов: ",0,std::numeric_limits<std::uint32_t>::max());
+    // В формате файла количество студентов хранится как uint32_t.
+    const long long studentCount = readInteger(
+        "Введите количество студентов: ",
+        0,
+        std::numeric_limits<std::uint32_t>::max()
+    );
 
     Group group(groupCode, completedSemesters);
 
     for (long long index = 0; index < studentCount; ++index) {
         std::cout << "\nСтудент " << index + 1 << " из " << studentCount << '\n';
-        group.addStudent(readStudentData());
+        group.addStudent(readStudentData(completedSemesters));
     }
 
     return group;

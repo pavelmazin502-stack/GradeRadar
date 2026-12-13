@@ -1,5 +1,6 @@
 #include "regression.hpp"
 #include <cmath>
+#include <algorithm>
 
 #include <stdexcept>
 
@@ -10,7 +11,8 @@ RegressionModel::RegressionModel(const std::vector<double>& Weights,double Base)
     }
 }
 
-double RegressionModel::gradeReturn(const std::vector<int>& inputGrades) const{
+// Общий прогноз (принимает на вход все оценки и уже известный вес)
+double RegressionModel::weightedScore(const std::vector<int>& inputGrades) const{
 
     if (inputGrades.size() != weight.size()){
         throw std::invalid_argument("Количество оценок должно совпадать с количеством весов");
@@ -30,6 +32,11 @@ double RegressionModel::gradeReturn(const std::vector<int>& inputGrades) const{
     }
 
     return base_copy;
+}
+
+// Ограничиваем только прогноз. Обучение использует исходные взвешенные баллы.
+double RegressionModel::gradeReturn(const std::vector<int>& grades) const {
+    return std::clamp(weightedScore(grades), 2.0, 5.0);
 }
 
 // Обучение модели
@@ -67,21 +74,22 @@ RegressionModel RegressionModel::StudyModel(const std::vector<InfoSample>& Grade
             throw std::invalid_argument("Фактическая оценка должна быть от 2 до 5.");
         }
 
-        double inputScore = WeightedGrade.gradeReturn(sample.Grades);
+        double inputScore = WeightedGrade.weightedScore(sample.Grades);
         inputScores.push_back(inputScore);
 
         sumX += inputScore;
         sumY += sample.actualGrade;
     }
     
-    double count = static_cast<double>(GradesAll.size()); 
+    double count = static_cast<double>(GradesAll.size()); // Число записей
 
     double meanX = sumX / count;
     double meanY = sumY / count;
 
-    double sumXY = 0.0; // Сумма произведений отклонений
-    double sumXX = 0.0; // Сумма квадратов входных отклонений
+    double sumXY = 0.0; // Сумма произведений отклонений.
+    double sumXX = 0.0; // Сумма квадратов входных отклонений.
 
+    // index — позиция одной и той же записи в обоих векторах.
     for (std::size_t index = 0; index < GradesAll.size(); ++index) {
 
         const double dx = inputScores[index] - meanX; // Отклонение входного балла
@@ -99,6 +107,7 @@ RegressionModel RegressionModel::StudyModel(const std::vector<InfoSample>& Grade
     double modelBase = meanY - modelWeight * meanX; // b — постоянная часть.
 
 
+    // копируем входные веса
     std::vector<double> fittedWeights = gradeWeights;
 
     for (double& fittedWeight : fittedWeights) {
@@ -108,7 +117,8 @@ RegressionModel RegressionModel::StudyModel(const std::vector<InfoSample>& Grade
     return RegressionModel(fittedWeights, modelBase);
 }
 
-LinearModel studyRegressModel(const std::vector<std::pair<int, int>>& samples) {
+// Далее идет обучение модели по схемотехнкие
+LinearModel studyModelCircuitry(const std::vector<std::pair<int, int>>& samples) {
     
     if (samples.size() < 2){
         throw std::invalid_argument("Одной пары недостаточно для вычисления коэффициента наклона");
@@ -131,12 +141,12 @@ LinearModel studyRegressModel(const std::vector<std::pair<int, int>>& samples) {
     }
     
     double count = static_cast<double>(samples.size());
-    double meanX = sumX / count;
-    double meanY = sumY / count; 
+    double meanX = sumX / count; //Средняя входная оценка.
+    double meanY = sumY / count; //Средняя фактическая оценка за 4-й семестр.
 
 
-    double sumXY = 0.0;// Сумма произведений отклонений
-    double sumXX = 0.0;// Сумма квадратов отклонений входной оценки
+    double sumXY = 0.0;// Сумма произведений отклонений.
+    double sumXX = 0.0;// Сумма квадратов отклонений входной оценки.
 
     for (const std::pair<int, int>& sample : samples) {
 
@@ -158,31 +168,31 @@ LinearModel studyRegressModel(const std::vector<std::pair<int, int>>& samples) {
     return {weight, base};
 }
 
+// Прогноз по схемотехнике
 double predictCircuitryGrade(const LinearModel& model, int electricalGrade){
     if (electricalGrade < 2 || electricalGrade > 5){
         throw std::invalid_argument("Оценка по электротехнике должна быть от 2 до 5");
     }
 
-    return model.base + model.weight * electricalGrade;
+    return std::clamp(model.base + model.weight * electricalGrade, 2.0, 5.0);
 }
 
 std::vector<int> getForecastGrades(const Student& student, ForecastSubject subject) {
-
     switch (subject) {
         case ForecastSubject::Circuitry:
-            // Электротехника за 3-й семестр
+            // Электротехника за 3-й семестр.
             return {student.Third[1]};
 
         case ForecastSubject::Programming:
-            // Программирование за 2-й и 3-й семестры
+            // Программирование за 2-й и 3-й семестры.
             return {student.Second[1], student.Third[0]};
 
         case ForecastSubject::MathLogic:
-            // Матанализ за 1-й и 2-й семестры, затем теория вероятностей
+            // Матанализ за 1-й и 2-й семестры, затем теория вероятностей.
             return {student.First[0], student.Second[2], student.Second[0]};
 
         case ForecastSubject::OsSecurity:
-            // ОИБ, затем электротехника за 3-й семестр
+            // ОИБ, затем электротехника за 3-й семестр.
             return {student.Third[3], student.Third[1]};
     }
 

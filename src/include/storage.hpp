@@ -32,7 +32,8 @@ bool exportGroup(const std::string& filePath, const std::string& groupCode, cons
 
 std::vector<GroupSummary> readGroupSummaries(const std::string& filePath);
 
-bool readTrainingRecord(std::istream& input,ForecastSubject& subject,InfoSample& sample);
+// Читает запись и возвращает false только при достижении конца файла.
+bool readTrainingRecord(std::istream& input, ForecastSubject& subject, InfoSample& sample);
 
 void appendTrainingSample(const std::string& filePath,ForecastSubject subject,const InfoSample& sample);
 

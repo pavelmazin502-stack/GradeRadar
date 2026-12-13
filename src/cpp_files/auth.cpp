@@ -196,7 +196,7 @@ static std::filesystem::path makeTemporaryDirectory(const std::filesystem::path&
     }
 }
 
-void prepareAccountFile(const std::string& filePath, const std::string& password) {
+void prepareAccountFile(const std::string& filePath, const std::string& password) try {
     if (password.empty()) {
         throw std::invalid_argument("Пароль не может быть пустым.");
     }
@@ -251,6 +251,12 @@ void prepareAccountFile(const std::string& filePath, const std::string& password
         cleanup();
         throw;
     }
+} catch (const std::system_error& error) {
+    if (error.code() == std::errc::no_space_on_device) {
+        throw std::runtime_error("Недостаточно места для сохранения файла учётных данных.");
+    }
+    throw std::runtime_error("Не удалось создать файл учётных данных «" + filePath +
+                             "». Проверьте путь, права доступа и свободное место на диске.");
 }
 
 bool verifyPassword(const std::string& filePath, const std::string& password) {
