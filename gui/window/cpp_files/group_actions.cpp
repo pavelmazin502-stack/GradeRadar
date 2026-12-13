@@ -28,10 +28,10 @@ const QStringList& availableGroupCodes() {
     return codes;
 }
 
-// output — область вывода, group — группа со студентами и оценками.
+// output — область вывода, group — группа со студентами и оценками
 static void showOneGroup(QPlainTextEdit& output, const Group& group) {
     
-    // semester — номер семестра, grades — его массив оценок.
+    // semester — номер семестра, grades — его массив оценок
     const auto showGrades = [&output](int semester, const auto& grades) {
         QString line = QStringLiteral("%1-й семестр:").arg(semester);
 
@@ -46,12 +46,11 @@ static void showOneGroup(QPlainTextEdit& output, const Group& group) {
         output.appendPlainText(line);
     };
 
-    output.appendPlainText(
-        QStringLiteral("Группа %1").arg(QString::fromStdString(group.getCode()))
-    );
+    output.appendPlainText(QStringLiteral("Группа %1").arg(QString::fromStdString(group.getCode())));
 
     for (const Student& student : group.getStudents()) {
-        output.appendPlainText(QString()); // Пустая строка перед ФИО.
+
+        output.appendPlainText(QString()); // Пустая строка перед ФИО
         output.appendPlainText(QString::fromStdString(student.fullname));
         showGrades(1, student.First);
         showGrades(2, student.Second);
@@ -74,8 +73,8 @@ void showGroups(QPlainTextEdit& output) {
 
         readFileHeader(input); // Проверка сигнатуры и версии формата файла
 
-        Group group("", 0);     // Сюда читаем очередную группу.
-        bool hasGroups = false; // Нашли ли хотя бы одну запись.
+        Group group("", 0);    
+        bool hasGroups = false; 
 
         while (readNextGroup(input, group)) {
             hasGroups = true;
@@ -93,15 +92,15 @@ void showGroups(QPlainTextEdit& output) {
 
 void findGroupFromDialog(QWidget& window, QPlainTextEdit& output) {
 
-    bool accepted = false; // Подтвердил ли пользователь выбор группы.
+    bool accepted = false; // Подтвердил ли пользователь выбор группы
 
     const QString groupCode = QInputDialog::getItem(
         &window,
         QStringLiteral("Найти группу"),
         QStringLiteral("Выберите группу:"),
         availableGroupCodes(),
-        0,        // Изначально выделена первая группа.
-        false,    // Код выбирается из списка.
+        0,        
+        false,    
         &accepted
     );
 
@@ -120,6 +119,7 @@ void findGroupFromDialog(QWidget& window, QPlainTextEdit& output) {
             );
         }
     } catch (const std::exception& error) {
+
         output.setPlainText(QString::fromUtf8(error.what()));
     }
 }
@@ -173,7 +173,7 @@ void showExportedGroup(QWidget& window) {
 
         readFileHeader(input);
 
-        Group group("", 0); // Сюда прочитаем группу из второго файла.
+        Group group("", 0); // Сюда прочитаем группу из второго файла
         if (!readNextGroup(input, group)) {
             QMessageBox::information(
                 &window,
@@ -245,7 +245,7 @@ void showSortedGroups(QWidget& window, QPlainTextEdit& output) {
                             : a.studentCount < b.studentCount;
                     }
 
-                    return a.code < b.code; // При равном числе студентов сравниваем коды.
+                    return a.code < b.code; // При равном числе студентов сравниваем коды
                 }
 
                 return descending ? a.code > b.code : a.code < b.code;

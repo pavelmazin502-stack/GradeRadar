@@ -11,7 +11,6 @@
 
 void appendGroup(const std::string& filePath, const Group& group);
 
-// Проверяет сигнатуру GRPS и версию формата.
 void readFileHeader(std::istream& input);
 
 bool readNextGroup(std::istream& input, Group& group);
@@ -32,18 +31,12 @@ bool exportGroup(const std::string& filePath, const std::string& groupCode, cons
 
 std::vector<GroupSummary> readGroupSummaries(const std::string& filePath);
 
-// Читает запись и возвращает false только при достижении конца файла.
 bool readTrainingRecord(std::istream& input, ForecastSubject& subject, InfoSample& sample);
 
 void appendTrainingSample(const std::string& filePath,ForecastSubject subject,const InfoSample& sample);
 
 std::vector<InfoSample> readTrainingSamples(const std::string& filePath,ForecastSubject subject);
 
-bool removeTrainingSample(
-    const std::string& filePath,
-    ForecastSubject subject,
-    std::size_t sampleIndex,
-    const InfoSample& expected
-);
+bool removeTrainingSample(const std::string& filePath,ForecastSubject subject,std::size_t sampleIndex,const InfoSample& expected);
 
 #endif

@@ -9,7 +9,7 @@
 #include <termios.h>
 #include <unistd.h>
 
-// Флаг, который обработчик Ctrl+C может безопасно изменить.
+// Флаг, который обработчик Ctrl+C может безопасно изменить
 static volatile std::sig_atomic_t interrupted = 0;
 
 static void onInterrupt(int) {

@@ -14,8 +14,8 @@ int readGrade(const std::string& subject);
 
 std::string readGroupCode(); 
 
-Student readStudentData(int completedSemesters = 3);// ФИО и оценки.
-StudentInfo readStudentRecord();// Группа, ФИО и оценки.
+Student readStudentData(int completedSemesters = 3);
+StudentInfo readStudentRecord();
 
 // Запрашивает код группы, число завершённых семестров и данные студентов.
 Group readGroupRecord();

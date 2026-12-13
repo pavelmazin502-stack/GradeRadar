@@ -31,7 +31,7 @@ const QStringList& gradeTableHeaders() {
     return headers;
 }
 
-// parent — главное окно, group — группа, которую нашли в файле.
+// parent — главное окно, group — группа, которую нашли в файле
 void showGroupTable(QWidget& parent, const Group& group) {
     QDialog dialog(&parent);
     dialog.setWindowTitle(
@@ -82,20 +82,23 @@ void showGroupTable(QWidget& parent, const Group& group) {
 }
 
 void fillSemesterTable(QTableWidget& table, const Group& group, int semester) {
-    // После ФИО предметы начинаются со столбцов 1, 5 и 8.
+
     const int firstColumns[] = {1, 5, 8};
     const int gradeCounts[] = {4, 3, 4};
-    const int semesterIndex = semester - 1; // Номер семестра переводим в индекс.
+    const int semesterIndex = semester - 1; // Номер семестра переводим в индекс
 
     QStringList headers{QStringLiteral("ФИО")};
 
     for (int index = 0; index < gradeCounts[semesterIndex]; ++index) {
         const QString heading = gradeTableHeaders()[firstColumns[semesterIndex] + index];
-        // В старом заголовке после переноса строки указан семестр.
+
         QString title = heading.section(QLatin1Char('\n'), 0, 0);
         if (title.size() > 18) {
+
             const auto split = title.lastIndexOf(' ', title.size() / 2 + 2);
-            if (split > 0) title[split] = QLatin1Char('\n');
+            if (split > 0) {
+                title[split] = QLatin1Char('\n');
+            }
         }
         headers.append(title);
     }
@@ -107,16 +110,13 @@ void fillSemesterTable(QTableWidget& table, const Group& group, int semester) {
     for (const Student& student : group.getStudents()) {
         const int row = table.rowCount();
         table.insertRow(row);
-        table.setItem(
-            row, 0, new QTableWidgetItem(QString::fromStdString(student.fullname))
-        );
+        table.setItem(row, 0, new QTableWidgetItem(QString::fromStdString(student.fullname)));
 
-        int column = 1; // Столбец 0 уже занят ФИО.
+        int column = 1; // Столбец 0 уже занят ФИО
         const auto putGrades = [&](const auto& grades) {
             for (int grade : grades) {
-                auto* item = new QTableWidgetItem(
-                    grade == 0 ? QStringLiteral("—") : QString::number(grade)
-                );
+                auto* item = new QTableWidgetItem(grade == 0 ? QStringLiteral("—") : QString::number(grade));
+
                 item->setTextAlignment(Qt::AlignCenter);
                 table.setItem(row, column, item);
                 ++column;
@@ -149,11 +149,10 @@ void fillAllStudentsTable(QTableWidget& table) {
 
         for (const Student& student : group.getStudents()) {
             const int row = table.rowCount();
+            
             table.insertRow(row);
             table.setItem(row, 0, new QTableWidgetItem(code));
-            table.setItem(
-                row, 1, new QTableWidgetItem(QString::fromStdString(student.fullname))
-            );
+            table.setItem(row, 1, new QTableWidgetItem(QString::fromStdString(student.fullname)));
         }
     }
 

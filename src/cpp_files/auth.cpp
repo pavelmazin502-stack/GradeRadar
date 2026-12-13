@@ -42,6 +42,7 @@ static Word rotateRight(Word value, unsigned amount) {
 
 static void compress(State& hash, const Byte* block) {
     std::array<Word, 64> words;
+
     for (std::size_t i = 0; i < 16; ++i) {
         words[i] = (static_cast<Word>(block[i * 4]) << 24) | (static_cast<Word>(block[i * 4 + 1]) << 16) |(static_cast<Word>(block[i * 4 + 2]) << 8) | static_cast<Word>(block[i * 4 + 3]);
     }
@@ -56,6 +57,7 @@ static void compress(State& hash, const Byte* block) {
     }
 
     auto [a, b, c, d, e, f, g, h] = hash;
+
     for (std::size_t i = 0; i < words.size(); ++i) {
         const Word sigma1 = rotateRight(e, 6) ^ rotateRight(e, 11) ^ rotateRight(e, 25);
         const Word choose = (e & f) ^ (~e & g);
@@ -177,7 +179,7 @@ static bool equalHash(const Digest& a, const Digest& b) {
 }
 
 
-// Возвращает отдельную временную папку рядом с файлом учётных данных.
+// Возвращает отдельную временную папку рядом с файлом учётных данных
 static std::filesystem::path makeTemporaryDirectory(const std::filesystem::path& path) {
     for (std::size_t index = 0; ; ++index) {
         std::filesystem::path directory = path;
@@ -202,6 +204,7 @@ void prepareAccountFile(const std::string& filePath, const std::string& password
     }
 
     const std::filesystem::path path(filePath);
+
     if (std::filesystem::exists(path)) {
         throw std::runtime_error("Файл учётных данных уже существует.");
     }
@@ -214,10 +217,14 @@ void prepareAccountFile(const std::string& filePath, const std::string& password
     }
 
     std::uniform_int_distribution<unsigned> byte(0, 255);
-    Salt salt{};
+    Salt salt{
+
+    };
+
     for (Byte& value : salt) {
         value = static_cast<Byte>(byte(random));
     }
+
     const Digest hash = passwordHash(password, salt);
 
     const std::filesystem::path parent = path.parent_path();
@@ -244,19 +251,20 @@ void prepareAccountFile(const std::string& filePath, const std::string& password
         output.write(reinterpret_cast<const char*>(hash.data()), hash.size());
         output.close();
 
-        // Публикуем готовый файл. Создание ссылки не заменит существующий файл.
+        // Публикуем готовый файл
         std::filesystem::create_hard_link(temporaryFile, path);
         cleanup();
+
     } catch (...) {
         cleanup();
         throw;
     }
 } catch (const std::system_error& error) {
     if (error.code() == std::errc::no_space_on_device) {
+
         throw std::runtime_error("Недостаточно места для сохранения файла учётных данных.");
     }
-    throw std::runtime_error("Не удалось создать файл учётных данных «" + filePath +
-                             "». Проверьте путь, права доступа и свободное место на диске.");
+    throw std::runtime_error("Не удалось создать файл учётных данных «" + filePath + "». Проверьте путь, права доступа и свободное место на диске.");
 }
 
 bool verifyPassword(const std::string& filePath, const std::string& password) {

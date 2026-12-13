@@ -34,7 +34,6 @@ double RegressionModel::weightedScore(const std::vector<int>& inputGrades) const
     return base_copy;
 }
 
-// Ограничиваем только прогноз. Обучение использует исходные взвешенные баллы.
 double RegressionModel::gradeReturn(const std::vector<int>& grades) const {
     return std::clamp(weightedScore(grades), 2.0, 5.0);
 }
@@ -61,7 +60,7 @@ RegressionModel RegressionModel::StudyModel(const std::vector<InfoSample>& Grade
         throw std::invalid_argument("Сумма весов должна быть равна 1");
     }
 
-    RegressionModel WeightedGrade(gradeWeights, 0.0); // Взвешенная сумма оценок
+    RegressionModel WeightedGrade(gradeWeights, 0.0); 
 
     std::vector<double> inputScores;
 
@@ -86,10 +85,9 @@ RegressionModel RegressionModel::StudyModel(const std::vector<InfoSample>& Grade
     double meanX = sumX / count;
     double meanY = sumY / count;
 
-    double sumXY = 0.0; // Сумма произведений отклонений.
-    double sumXX = 0.0; // Сумма квадратов входных отклонений.
+    double sumXY = 0.0; 
+    double sumXX = 0.0;
 
-    // index — позиция одной и той же записи в обоих векторах.
     for (std::size_t index = 0; index < GradesAll.size(); ++index) {
 
         const double dx = inputScores[index] - meanX; // Отклонение входного балла
@@ -103,8 +101,8 @@ RegressionModel RegressionModel::StudyModel(const std::vector<InfoSample>& Grade
         throw std::invalid_argument("Для обучения нужны разные взвешенные баллы.");
     }
 
-    double modelWeight = sumXY / sumXX; // k — наклон прямой.
-    double modelBase = meanY - modelWeight * meanX; // b — постоянная часть.
+    double modelWeight = sumXY / sumXX; // k — наклон прямой
+    double modelBase = meanY - modelWeight * meanX; // b — постоянная часть
 
 
     // копируем входные веса
@@ -141,12 +139,12 @@ LinearModel studyModelCircuitry(const std::vector<std::pair<int, int>>& samples)
     }
     
     double count = static_cast<double>(samples.size());
-    double meanX = sumX / count; //Средняя входная оценка.
-    double meanY = sumY / count; //Средняя фактическая оценка за 4-й семестр.
+    double meanX = sumX / count;
+    double meanY = sumY / count;
 
 
-    double sumXY = 0.0;// Сумма произведений отклонений.
-    double sumXX = 0.0;// Сумма квадратов отклонений входной оценки.
+    double sumXY = 0.0;// Сумма произведений отклонений
+    double sumXX = 0.0;// Сумма квадратов отклонений входной оценки
 
     for (const std::pair<int, int>& sample : samples) {
 
@@ -180,19 +178,19 @@ double predictCircuitryGrade(const LinearModel& model, int electricalGrade){
 std::vector<int> getForecastGrades(const Student& student, ForecastSubject subject) {
     switch (subject) {
         case ForecastSubject::Circuitry:
-            // Электротехника за 3-й семестр.
+            // Электротехника за 3-й семестр
             return {student.Third[1]};
 
         case ForecastSubject::Programming:
-            // Программирование за 2-й и 3-й семестры.
+            // Программирование за 2-й и 3-й семестры
             return {student.Second[1], student.Third[0]};
 
         case ForecastSubject::MathLogic:
-            // Матанализ за 1-й и 2-й семестры, затем теория вероятностей.
+            // Матанализ за 1-й и 2-й семестры, затем теория вероятностей
             return {student.First[0], student.Second[2], student.Second[0]};
 
         case ForecastSubject::OsSecurity:
-            // ОИБ, затем электротехника за 3-й семестр.
+            // ОИБ, затем электротехника за 3-й семестр
             return {student.Third[3], student.Third[1]};
     }
 

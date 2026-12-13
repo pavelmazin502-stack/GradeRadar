@@ -9,11 +9,11 @@
 #include <sstream>
 #include <stdexcept>
 
-// prompt — текст, который показываем перед вводом.
+
 static std::string readLine(const std::string& prompt) {
     std::cout << prompt;
 
-    std::string line; // Вся строка, введённая пользователем.
+    std::string line; 
     if (!std::getline(std::cin, line)) {
         throw std::runtime_error("Ввод прерван.");
     }
@@ -21,15 +21,14 @@ static std::string readLine(const std::string& prompt) {
     return line;
 }
 
-// minValue и maxValue — включительные границы допустимого целого числа.
 static long long readInteger(const std::string& prompt, long long minValue,long long maxValue) {
 
     while (true) {
         std::istringstream input(readLine(prompt));
-        long long number = 0; // Число, прочитанное из строки.
+        long long number = 0; // Число, прочитанное из строки
 
         if ((input >> number) && number >= minValue && number <= maxValue) {
-            input >> std::ws; // Пропускаем пробелы после числа.
+            input >> std::ws;
             if (input.eof()) {
                 return number;
             }
@@ -39,7 +38,6 @@ static long long readInteger(const std::string& prompt, long long minValue,long 
     }
 }
 
-// allowEmpty разрешает пустой ввод для отчества.
 static std::string readNamePart(const std::string& prompt, bool allowEmpty) {
     while (true) {
         const std::string value = readLine(prompt); // Введённая часть ФИО.
@@ -64,7 +62,7 @@ double readGradeWeight(const std::string& subject) {
             readLine("Выберите вес оценки по " + subject + " от 0 до 1: ");
 
         std::istringstream input(line);
-        double weight = 0.0; // Вес, введённый пользователем.
+        double weight = 0.0; // Вес, введённый пользователем
 
         if ((input >> weight) && weight >= 0.0 && weight <= 1.0) {
             input >> std::ws;
@@ -83,8 +81,8 @@ std::vector<double> readGradeWeights(const std::vector<std::string>& subjects) {
     }
 
     while (true) {
-        std::vector<double> weights; // Веса в порядке предметов.
-        double totalWeight = 0.0;   // Сумма весов за текущую попытку.
+        std::vector<double> weights; 
+        double totalWeight = 0.0; 
 
         for (const std::string& subject : subjects) {
             const double weight = readGradeWeight(subject);
@@ -161,7 +159,10 @@ Student readStudentData(int completedSemesters) {
         readGrade("математическому анализу")
     };
 
-    if (completedSemesters < 3) return student;
+    if (completedSemesters < 3){
+        return student;
+    }
+
     std::cout << "\nОценки за 3-й семестр\n";
     student.Third = {
         readGrade("программированию"),
@@ -174,7 +175,10 @@ Student readStudentData(int completedSemesters) {
 }
 
 StudentInfo readStudentRecord() {
-    StudentInfo record{}; // Данные одного студента вместе с его группой.
+    StudentInfo record{
+
+    }; // Данные одного студента вместе с его группой
+    
     record.groupCode = readGroupCode();
     record.student = readStudentData();
     return record;

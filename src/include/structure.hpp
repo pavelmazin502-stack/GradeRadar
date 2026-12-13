@@ -9,7 +9,6 @@
 struct Student{
     std::string fullname;
 
-    // Оценки за каждый семестр
     std::array<int, 4> First{}; // 0-мат анализ 1-линейная алгебра 2-информатика 3-история россии
     std::array<int, 3> Second{}; // 0-тер вер 1-программирование 2-мат анализ
     std::array<int, 4> Third{}; // 0-программирование 1-электротехника 2-англ 3-ОИБ
@@ -22,15 +21,14 @@ struct StudentInfo{
 
 class Group {
 private:
-    std::string code;              // Код учебной группы.
-    int completedSemesters;        // Число завершённых семестров.
-    std::vector<Student> students; // Студенты этой группы.
+    std::string code;             
+    int completedSemesters;      
+    std::vector<Student> students;
 
 public:
-    // groupCode и semesterCount — значения, введённые пользователем.
+
     Group(const std::string& groupCode, int semesterCount) : code(groupCode), completedSemesters(semesterCount) {}
 
-    // student — один студент, полученный из readStudentData().
     void addStudent(const Student& student) {
         students.push_back(student);
     }
@@ -43,8 +41,6 @@ public:
         return completedSemesters;
     }
 
-    // Старые файлы могут содержать оценки за ещё не завершённые семестры.
-    // Проверяем только новые и изменяемые группы, без очистки исходных данных.
     bool hasGradesAfter(int semester) const {
         const auto graded = [](const auto& values) {
             return std::any_of(values.begin(), values.end(), [](int grade) { return grade != 0; });
